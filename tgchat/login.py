@@ -1,10 +1,10 @@
-"""Вход в Telegram и управление списком разрешённых чатов (запускает человек, не Claude).
+"""Terminal login to Telegram and managing the list of allowed chats (run by a person, not Claude).
 
-  tgchat-login                   — вход: номер, код из Telegram, облачный пароль (если есть)
-  tgchat-login --find Иван       — найти ID чата по имени среди ваших диалогов
-  tgchat-login --add ivan 123    — разрешить чат под псевдонимом
-  tgchat-login --remove ivan     — убрать чат из разрешённых
-  tgchat-login --logout          — завершить сессию в Telegram и удалить файл сессии
+  tgchat-login                   — log in: phone number, code from Telegram, cloud password (if set)
+  tgchat-login --find John       — find a chat ID by name among your dialogs
+  tgchat-login --add john 123    — allow a chat under an alias
+  tgchat-login --remove john     — remove a chat from the allowed list
+  tgchat-login --logout          — end the session in Telegram and delete the session file
 """
 
 import argparse
@@ -19,13 +19,13 @@ from tgchat import config
 
 
 async def _login(client: TelegramClient) -> None:
-    await client.start()  # спросит номер, код и облачный пароль в терминале
+    await client.start()  # asks for the phone number, code and cloud password in the terminal
     tg.protect_session_file()
     me = await client.get_me()
-    # Подгрузить диалоги в кэш сессии, чтобы сервер находил чаты по ID.
+    # Load dialogs into the session cache so the server can find chats by ID.
     await client.get_dialogs(limit=None)
-    print(f"Вход выполнен: {me.first_name or ''} (@{me.username or '—'}), id {me.id}.")
-    print("Сессия в «Настройки → Устройства» называется telegram-chat-mcp.")
+    print(f"Logged in: {me.first_name or ''} (@{me.username or '—'}), id {me.id}.")
+    print("In Telegram → Settings → Devices this session is called telegram-chat-mcp.")
 
 
 async def _find(client: TelegramClient, text: str) -> None:
@@ -35,7 +35,7 @@ async def _find(client: TelegramClient, text: str) -> None:
         if needle in (dialog.name or "").lower():
             print(f"{dialog.id}\t{dialog.name}")
             found += 1
-    print(f"Найдено: {found}.")
+    print(f"Found: {found}.")
 
 
 async def _add(client: TelegramClient, alias: str, chat_id: int) -> None:
@@ -48,12 +48,12 @@ async def _add(client: TelegramClient, alias: str, chat_id: int) -> None:
     chats = config.load_chats() if config.CHATS_FILE.exists() else {}
     chats[alias] = chat_id
     config.save_chats(chats)
-    print(f"Разрешён чат «{alias}»: {name}, id {chat_id}.")
+    print(f"Chat \"{alias}\" allowed: {name}, id {chat_id}.")
 
 
 async def _logout(client: TelegramClient) -> None:
-    await client.log_out()  # Telegram завершает сессию, Telethon удаляет файл
-    print("Сессия завершена и удалена.")
+    await client.log_out()  # Telegram ends the session, Telethon deletes the file
+    print("Session ended and deleted.")
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -81,17 +81,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="tgchat-login", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--find", metavar="ИМЯ", help="найти ID чата по имени")
-    parser.add_argument("--add", nargs=2, metavar=("ПСЕВДОНИМ", "ID"), help="разрешить чат")
-    parser.add_argument("--remove", metavar="ПСЕВДОНИМ", help="убрать чат из разрешённых")
-    parser.add_argument("--logout", action="store_true", help="завершить и удалить сессию")
+    parser.add_argument("--find", metavar="NAME", help="find a chat ID by name")
+    parser.add_argument("--add", nargs=2, metavar=("ALIAS", "ID"), help="allow a chat")
+    parser.add_argument("--remove", metavar="ALIAS", help="remove a chat from the allowed list")
+    parser.add_argument("--logout", action="store_true", help="end and delete the session")
     args = parser.parse_args()
     try:
         if args.remove:
             chats = config.load_chats()
             chats.pop(args.remove, None)
             config.save_chats(chats)
-            print(f"Чат «{args.remove}» убран. Осталось: {', '.join(chats) or 'ничего'}.")
+            print(f"Chat \"{args.remove}\" removed. Left: {', '.join(chats) or 'none'}.")
             return
         sys.exit(asyncio.run(_run(args)))
     except config.ConfigError as exc:

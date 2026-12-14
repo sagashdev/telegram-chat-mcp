@@ -1,14 +1,14 @@
-"""Пути, ключи и список разрешённых чатов.
+"""Paths, keys and the list of allowed chats.
 
-Пути — по стандарту XDG, у любого пользователя: XDG_CONFIG_HOME (~/.config), XDG_DATA_HOME
-(~/.local/share), XDG_STATE_HOME (~/.local/state); каждую папку можно переопределить переменной
-TGCHAT_*_DIR. Папки создаются при первой записи.
+Paths follow the XDG standard for any user: XDG_CONFIG_HOME (~/.config), XDG_DATA_HOME
+(~/.local/share), XDG_STATE_HOME (~/.local/state); each folder can be overridden with a
+TGCHAT_*_DIR variable. Folders are created on first write.
 
-Секретное лежит в <конфиг>/telegram-chat-mcp/ (права 700/600):
-  credentials.env  — TG_API_ID, TG_API_HASH с my.telegram.org;
-  config.json      — разрешённые чаты: {"chats": {"псевдоним": id}};
-  telegram.session — сессия Telethon (ключ от аккаунта!);
-  state.json       — до какого сообщения уже прочитано (для chat_new).
+Secrets live in <config>/telegram-chat-mcp/ (modes 700/600):
+  credentials.env  — TG_API_ID, TG_API_HASH from my.telegram.org;
+  config.json      — allowed chats: {"chats": {"alias": id}};
+  telegram.session — Telethon session (the key to the account!);
+  state.json       — up to which message each chat has been read (for chat_new).
 """
 
 import json
@@ -20,7 +20,7 @@ from pathlib import Path
 from mcp.server.mcpserver.exceptions import ToolError
 
 def _xdg(var: str, fallback: str) -> Path:
-    """Базовая папка XDG: переменная окружения (только абсолютный путь) или значение по умолчанию."""
+    """Base XDG folder: the environment variable (absolute paths only) or the default."""
     value = os.environ.get(var, "")
     return Path(value) if value and Path(value).is_absolute() else Path(fallback).expanduser()
 
@@ -35,7 +35,7 @@ DATA_DIR = _dir("TGCHAT_DATA_DIR", _xdg("XDG_DATA_HOME", "~/.local/share"))
 LOG_DIR = _dir("TGCHAT_LOG_DIR", _xdg("XDG_STATE_HOME", "~/.local/state"))
 CREDENTIALS_FILE = CONFIG_DIR / "credentials.env"
 CHATS_FILE = CONFIG_DIR / "config.json"
-SESSION_FILE = CONFIG_DIR / "telegram"  # Telethon сам добавит .session
+SESSION_FILE = CONFIG_DIR / "telegram"  # Telethon appends .session itself
 STATE_FILE = CONFIG_DIR / "state.json"
 LOCK_FILE = CONFIG_DIR / "session.lock"
 MEDIA_DIR = Path(os.environ["TGCHAT_MEDIA_DIR"]).expanduser() if os.environ.get(
@@ -46,9 +46,9 @@ VOICE_SETTINGS_FILE = CONFIG_DIR / "voice.json"
 
 
 def default_archive_dir() -> str:
-    """Папка архива по умолчанию: «Документы» пользователя, если есть, иначе папка данных.
+    """Default archive folder: the user's Documents folder if it exists, otherwise the data folder.
 
-    Имя «Документов» зависит от языка системы (Documents, Документы…) — берём у xdg-user-dir.
+    The Documents folder name depends on the system language (Documents, Документы…) — ask xdg-user-dir.
     """
     documents = ""
     if shutil.which("xdg-user-dir"):
@@ -61,32 +61,32 @@ def default_archive_dir() -> str:
     candidates = [Path(documents)] if documents else []
     candidates.append(home / "Documents")
     for folder in candidates:
-        # xdg-user-dir без настроенных папок возвращает сам $HOME — такой ответ не годится.
+        # Without configured folders xdg-user-dir returns $HOME itself — not usable.
         if folder.is_dir() and folder != home:
             return str(folder / "telegram-archive")
     return str(DATA_DIR / "archive")
 
 
 def load_json(path: Path, default: dict) -> dict:
-    """JSON-файл конфига или значение по умолчанию."""
+    """A JSON config file, or the default."""
     if not path.exists():
         return default
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save_json(path: Path, data: dict) -> None:
-    """Сохраняет JSON в папку конфига с правами 600."""
+    """Saves JSON to the config folder with mode 600."""
     _write_private(path, json.dumps(data, ensure_ascii=False, indent=2))
 
 
 class ConfigError(ToolError):
-    """Ожидаемая ошибка: её текст доходит до модели и объясняет, что сделать."""
+    """An expected error: its text reaches the model and explains what to do."""
 
 
 def load_credentials() -> tuple[int, str]:
-    """Читает api_id и api_hash из credentials.env."""
+    """Reads api_id and api_hash from credentials.env."""
     if not CREDENTIALS_FILE.exists():
-        raise ConfigError(f"Нет файла {CREDENTIALS_FILE}: положите туда TG_API_ID и TG_API_HASH.")
+        raise ConfigError(f"No file {CREDENTIALS_FILE}: put TG_API_ID and TG_API_HASH there.")
     values: dict[str, str] = {}
     for line in CREDENTIALS_FILE.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -96,20 +96,20 @@ def load_credentials() -> tuple[int, str]:
     api_id, api_hash = values.get("TG_API_ID", ""), values.get("TG_API_HASH", "")
     if not api_id.isdigit() or len(api_hash) != 32:
         raise ConfigError(
-            f"В {CREDENTIALS_FILE} не заполнены TG_API_ID (число) и TG_API_HASH (32 символа).")
+            f"{CREDENTIALS_FILE} lacks TG_API_ID (a number) and TG_API_HASH (32 characters).")
     return int(api_id), api_hash
 
 
 def save_credentials(api_id: int, api_hash: str) -> None:
-    """Сохраняет api_id и api_hash в credentials.env (права 600)."""
+    """Saves api_id and api_hash to credentials.env (mode 600)."""
     _write_private(CREDENTIALS_FILE, (
-        "# Ключи приложения с my.telegram.org → API development tools.\n"
-        "# Файл только для вас (права 600). В репозиторий и в чат не копировать.\n"
+        "# App keys from my.telegram.org → API development tools.\n"
+        "# For your eyes only (mode 600). Never copy into a repository or a chat.\n"
         f"TG_API_ID={api_id}\nTG_API_HASH={api_hash}\n"))
 
 
 def has_credentials() -> bool:
-    """Заполнены ли ключи."""
+    """Whether the keys are filled in."""
     try:
         load_credentials()
         return True
@@ -118,35 +118,35 @@ def has_credentials() -> bool:
 
 
 def load_chats() -> dict[str, int]:
-    """Разрешённые чаты: псевдоним → ID. Других чатов сервер не знает."""
+    """Allowed chats: alias → ID. The server knows no other chats."""
     if not CHATS_FILE.exists():
-        raise ConfigError(f"Нет файла {CHATS_FILE}: добавьте чат командой tgchat-login --add.")
+        raise ConfigError(f"No file {CHATS_FILE}: add a chat in the setup window (tgchat-setup) or with tgchat-login --add.")
     data = json.loads(CHATS_FILE.read_text(encoding="utf-8"))
     chats = {str(k): int(v) for k, v in data.get("chats", {}).items()}
     if not chats:
-        raise ConfigError(f"В {CHATS_FILE} нет ни одного разрешённого чата.")
+        raise ConfigError(f"{CHATS_FILE} has no allowed chats.")
     return chats
 
 
 def save_chats(chats: dict[str, int]) -> None:
-    """Сохраняет список разрешённых чатов."""
+    """Saves the list of allowed chats."""
     _write_private(CHATS_FILE, json.dumps({"chats": chats}, ensure_ascii=False, indent=2))
 
 
 def load_state() -> dict[str, int]:
-    """Последний прочитанный ID сообщения по каждому чату."""
+    """The last read message ID per chat."""
     if not STATE_FILE.exists():
         return {}
     return {str(k): int(v) for k, v in json.loads(STATE_FILE.read_text(encoding="utf-8")).items()}
 
 
 def save_state(state: dict[str, int]) -> None:
-    """Сохраняет отметки «прочитано до»."""
+    """Saves the "read up to" marks."""
     _write_private(STATE_FILE, json.dumps(state, indent=2))
 
 
 def ensure_private_dir() -> None:
-    """Создаёт папку конфига с правами 700."""
+    """Creates the config folder with mode 700."""
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     CONFIG_DIR.chmod(0o700)
 

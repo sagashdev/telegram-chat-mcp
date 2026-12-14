@@ -1,7 +1,7 @@
 .venv/
 __pycache__/
 *.egg-info/
-# На всякий случай — секреты живут в ~/.config/telegram-chat-mcp/, не здесь.
+# Just in case — secrets live in ~/.config/telegram-chat-mcp/, not here.
 *.session
 *.session-journal
 credentials.env

@@ -1,7 +1,7 @@
-"""Окно настройки как приложение: своё окно без вкладок и адресной строки, ярлык в меню, одна копия.
+"""The setup window as an app: its own window without tabs or address bar, a menu shortcut, one instance.
 
-Окно — Chrome/Chromium/Edge/Brave в режиме приложения (--app) с отдельным профилем: своя иконка
-в панели задач, не смешивается с обычным браузером. Нет такого браузера — обычная вкладка.
+The window is Chrome/Chromium/Edge/Brave in app mode (--app) with a separate profile: its own taskbar
+icon, not mixed with the regular browser. Without such a browser — a regular tab.
 """
 
 import json
@@ -19,8 +19,8 @@ from typing import Optional
 from tgchat import config
 
 APP_ID = "telegram-chat-mcp"
-WM_CLASS = "tgchat-setup"  # связывает окно с ярлыком: иконка в панели — наша, а не браузера
-INSTANCE_FILE = config.CONFIG_DIR / "setup-instance.json"  # адрес работающей копии (с токеном) — 600
+WM_CLASS = "tgchat-setup"  # ties the window to the shortcut: the taskbar shows our icon, not the browser's
+INSTANCE_FILE = config.CONFIG_DIR / "setup-instance.json"  # address of the running instance (with token) — mode 600
 
 LINUX_BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
                   "microsoft-edge", "microsoft-edge-stable", "brave-browser", "vivaldi-stable")
@@ -31,34 +31,34 @@ MAC_BROWSERS = ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
 
 
 def _app_browser() -> Optional[str]:
-    """Браузер на Chromium, умеющий открывать страницу отдельным окном (--app)."""
+    """A Chromium-based browser able to open a page as a separate window (--app)."""
     if platform.system() == "Darwin":
         return next((b for b in MAC_BROWSERS if os.path.exists(b)), None)
     return next((found for name in LINUX_BROWSERS if (found := shutil.which(name))), None)
 
 
 def open_window(url: str) -> str:
-    """Открывает страницу окном приложения; возвращает, чем открыта."""
+    """Opens the page as an app window; returns how it was opened."""
     browser = _app_browser()
     if browser is None:
         webbrowser.open(url)
-        return "вкладкой браузера (Chrome/Chromium не найден — отдельное окно недоступно)"
+        return "in a browser tab (Chrome/Chromium not found — no separate window)"
     args = [browser, f"--app={url}", "--no-first-run", "--no-default-browser-check",
             "--window-size=900,1000"]
-    # Snap-браузер не видит скрытые папки в домашней — с ним без отдельного профиля.
+    # A snap browser cannot see hidden folders in home — no separate profile with it.
     if not os.path.realpath(browser).startswith("/snap/"):
         profile = config.DATA_DIR / "window-profile"
         profile.mkdir(parents=True, exist_ok=True)
         args += [f"--user-data-dir={profile}", f"--class={WM_CLASS}"]
     subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True)
-    return "отдельным окном"
+    return "as a separate window"
 
 
-# --- одна копия ---
+# --- single instance ---
 
 def running_instance() -> Optional[str]:
-    """Адрес уже работающего окна настройки или None."""
+    """Address of the already running setup window, or None."""
     try:
         data = json.loads(INSTANCE_FILE.read_text(encoding="utf-8"))
         os.kill(int(data["pid"]), 0)
@@ -77,7 +77,7 @@ def unregister_instance() -> None:
     INSTANCE_FILE.unlink(missing_ok=True)
 
 
-# --- ярлык в меню приложений (Linux, freedesktop) ---
+# --- application menu shortcut (Linux, freedesktop) ---
 
 def _data_home() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -91,23 +91,23 @@ def _icon_file() -> Path:
     return _data_home() / "icons/hicolor/scalable/apps" / f"{APP_ID}.svg"
 
 
-SHORTCUT_OFF_FILE = config.CONFIG_DIR / "no-shortcut"  # пользователь сам убрал ярлык — не возвращать
+SHORTCUT_OFF_FILE = config.CONFIG_DIR / "no-shortcut"  # the user removed the shortcut — do not bring it back
 
 
 def ensure_shortcut() -> None:
-    """При запуске: создать ярлык, если его нет (установка без install.sh) и его не убирали."""
+    """On start: create the shortcut if missing (installed without install.sh) and not removed by the user."""
     if platform.system() == "Linux" and not _desktop_file().exists() and not SHORTCUT_OFF_FILE.exists():
         try:
             install_shortcut()
         except OSError:
-            pass  # ярлык — удобство, без него всё работает
+            pass  # the shortcut is a convenience; everything works without it
 
 
 def install_shortcut() -> str:
     SHORTCUT_OFF_FILE.unlink(missing_ok=True)
     if platform.system() != "Linux":
-        return "Ярлык в меню создаётся только на Linux; запуск — командой tgchat-setup."
-    command = Path(sys.argv[0]).absolute()  # путь к tgchat-setup, которым запустили
+        return "The menu shortcut is Linux-only; start with the tgchat-setup command."
+    command = Path(sys.argv[0]).absolute()  # path of the tgchat-setup that was run
     icon = _icon_file()
     icon.parent.mkdir(parents=True, exist_ok=True)
     icon.write_bytes(resources.files("tgchat").joinpath("icon.svg").read_bytes())
@@ -117,25 +117,25 @@ def install_shortcut() -> str:
         "[Desktop Entry]\n"
         "Type=Application\n"
         "Name=Telegram Chat MCP\n"
-        "GenericName=Настройка доступа Claude к Telegram\n"
-        "Comment=Чаты, разрешения, архив и голосовые для Claude Code\n"
+        "GenericName=Claude access to Telegram\n"
+        "Comment=Chats, permissions, archive and voice messages for Claude Code\n"
         f"Exec=\"{command}\"\n"
         f"Icon={icon}\n"
         "Terminal=false\n"
-        "Categories=Development;\n"  # в Mint — группа «Программирование»
-        "Keywords=telegram;claude;mcp;архив;\n"
+        "Categories=Development;\n"  # shown as "Programming" in Linux Mint
+        "Keywords=telegram;claude;mcp;archive;\n"
         f"StartupWMClass={WM_CLASS}\n"
         "Actions=uninstall;\n"
         "\n"
-        # Пункт по правой кнопке на иконке: открывает в окне экран удаления.
+        # Right-click item on the icon: opens the uninstall screen in the window.
         "[Desktop Action uninstall]\n"
-        "Name=Удалить Telegram Chat MCP полностью\n"
+        "Name=Uninstall Telegram Chat MCP completely\n"
         f"Exec=\"{command}\" --uninstall\n",
         encoding="utf-8")
     if shutil.which("update-desktop-database"):
         subprocess.run(["update-desktop-database", str(desktop.parent)],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    return f"Ярлык «Telegram Chat MCP» добавлен в меню приложений ({desktop})."
+    return f"Shortcut \"Telegram Chat MCP\" added to the application menu ({desktop})."
 
 
 def remove_shortcut() -> str:
@@ -144,11 +144,11 @@ def remove_shortcut() -> str:
     removed = [p for p in (_desktop_file(), _icon_file()) if p.exists()]
     for path in removed:
         path.unlink()
-    return "Ярлык удалён из меню." if removed else "Ярлыка в меню не было."
+    return "Shortcut removed from the menu." if removed else "There was no shortcut in the menu."
 
 
 def notify(text: str) -> None:
-    """Сообщение пользователю, когда программа запущена из меню и терминала нет."""
+    """A message to the user when started from the menu without a terminal."""
     print(text, file=sys.stderr, flush=True)
     if not sys.stderr.isatty() and shutil.which("notify-send"):
         subprocess.run(["notify-send", "-a", "Telegram Chat MCP", "Telegram Chat MCP", text],

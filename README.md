@@ -1,18 +1,18 @@
 # telegram-chat-mcp
 
-MCP-сервер для Claude Code: чтение, поиск и отправка сообщений в **разрешённых** чатах Telegram под
-вашим аккаунтом (Telethon, MTProto), плюс локальный архив переписки по расписанию. Всё остальное в
-аккаунте серверу недоступно: нет списка диалогов, поиска по аккаунту, удаления, редактирования, пересылки.
+An MCP server for Claude Code: read, search and send messages in **allowed** Telegram chats under
+your own account (Telethon, MTProto), plus a local chat archive on a schedule. Nothing else in the
+account is reachable: no list of dialogs, no account-wide search, no deleting, editing or forwarding.
 
-## Что нужно
+## Requirements
 
-- **Linux** (проверено на Ubuntu). macOS — должно работать всё, кроме расписания архива, но не проверялось. Windows не поддерживается.
+- **Linux** (tested on Ubuntu). macOS should work except for the archive schedule, but is untested. Windows is not supported.
 - [Claude Code](https://claude.com/claude-code).
-- Аккаунт Telegram.
+- A Telegram account.
 
-Python ставить не нужно — установщик всё поставит сам.
+No need to install Python — the installer takes care of everything.
 
-## Установка
+## Install
 
 ```bash
 git clone https://github.com/sagashdev/telegram-chat-mcp.git
@@ -20,155 +20,155 @@ cd telegram-chat-mcp
 ./install.sh
 ```
 
-Скрипт ставит [uv](https://docs.astral.sh/uv/) (менеджер Python-программ, без `sudo`, в домашнюю папку),
-затем сам telegram-chat-mcp, добавляет **«Telegram Chat MCP» в меню приложений** (группа
-«Программирование») и открывает
-**окно настройки**. Дальше всё там:
+The script installs [uv](https://docs.astral.sh/uv/) (a Python app manager, no `sudo`, into your home
+folder), then telegram-chat-mcp itself, adds **"Telegram Chat MCP" to the application menu**
+(Development category) and opens the **setup window**. Everything else happens there:
 
-1. **Ключи.** Откройте [my.telegram.org/apps](https://my.telegram.org/apps), войдите (код придёт в
-   приложение Telegram), создайте приложение — любое название, Platform: Desktop. Бесплатно.
-   Скопируйте в окно `api_id` и `api_hash`.
-2. **Вход** — номер телефона, код из Telegram, облачный пароль, если он включён.
-3. **Чаты** — отметьте, чьи переписки увидит Claude, и дайте им короткие имена (`ivan`, `support`…).
-4. **Подключение** — нажмите «Подключить»: сервер добавится в Claude Code.
-5. **Разрешения** — нажмите «Разрешить всё чтение»: Claude будет читать без вопросов,
-   а отправка сообщений — с вашим подтверждением.
-6. **Архив** — по желанию: копия переписки на диске по расписанию.
-7. **Голосовые** — по желанию: расшифровка голосовых в текст, см. ниже.
+1. **Keys.** Open [my.telegram.org/apps](https://my.telegram.org/apps), log in (the code arrives in
+   the Telegram app), create an application — any name, Platform: Desktop. It is free.
+   Copy `api_id` and `api_hash` into the window.
+2. **Log in** — phone number, the code from Telegram, and your cloud password if you have one.
+3. **Chats** — tick the chats Claude may see and give them short aliases (`john`, `support`…).
+4. **Connection** — click "Connect": the server is added to Claude Code.
+5. **Permissions** — click "Allow all reading": Claude reads without asking,
+   while sending messages still needs your confirmation.
+6. **Archive** — optional: a copy of the chats on disk, on a schedule.
+7. **Voice** — optional: voice messages transcribed to text, see below.
 
-Нажмите «Готово», откройте **новую** сессию Claude Code и попросите, например:
-«что нового в чате ivan?».
+Click "Done", start a **new** Claude Code session and ask, for example:
+"what's new in the john chat?".
 
-### Потом
+### Later
 
-| Что нужно | Команда |
+| What | How |
 |---|---|
-| Изменить настройки (чаты, разрешения, архив, голосовые, выйти) | «Telegram Chat MCP» в меню приложений или `tgchat-setup` |
-| Обновить до свежей версии | `git pull && ./install.sh` |
-| Удалить программу | `./uninstall.sh` в папке проекта — см. ниже |
+| Change settings (chats, permissions, archive, voice, log out) | "Telegram Chat MCP" in the application menu or `tgchat-setup` |
+| Update to the latest version | `git pull && ./install.sh` |
+| Uninstall | `./uninstall.sh` in the project folder — see below |
 
-### Удаление
+### Uninstall
 
-Правой кнопкой по иконке «Telegram Chat MCP» в меню → **«Удалить Telegram Chat MCP полностью»**
-(или окно настройки → вкладка «Аккаунт» → «Удаление программы»). Из терминала — то же самое:
+Right-click the "Telegram Chat MCP" icon in the menu → **"Uninstall Telegram Chat MCP completely"**
+(or setup window → Account tab → Uninstall). From a terminal it is the same:
 
 ```bash
 cd telegram-chat-mcp
 ./uninstall.sh
 ```
 
-Пункт «Удалить» самого меню Linux Mint убирает только ярлык — программа, таймер и вход в Telegram
-остаются; удаляйте нашим пунктом.
+The menu's own "Uninstall" item (e.g. in Linux Mint) removes only the shortcut — the program, the
+timer and the Telegram login stay; use our item instead.
 
-Сначала покажет план и спросит. Удаляет: таймер архива, сервер и разрешения в профилях Claude Code,
-вход в Telegram (устройство пропадает из списка), ключи и настройки, ярлык, вложения, профиль окна
-и саму программу. Отдельно спросит про **архив переписки** (по умолчанию — оставить) и **модель
-Whisper** (по умолчанию — оставить: она в общем кеше, и программы, которые ею пользуются, скачали
-бы её заново). `./uninstall.sh --yes` — без вопросов, архив и модель остаются.
+It shows the plan and asks first. It removes: the archive timer, the server and permissions in Claude
+Code profiles, the Telegram login (the device leaves the list), keys and settings, the shortcut,
+attachments, the window profile and the program itself. It asks separately about the **chat
+archive** (kept by default) and the **Whisper model** (kept by default: it lives in a shared cache,
+and programs using it would have to download it again). `./uninstall.sh --yes` asks nothing and
+keeps the archive and the model.
 
-### Если что-то не так
+### Troubleshooting
 
-- **`tgchat-setup: command not found`** — откройте новый терминал (установщик добавил папку с
-  командами в PATH, старый терминал об этом не знает).
-- **Окно не открылось** — в терминале напечатана ссылка `http://127.0.0.1:…/?t=…`, откройте её в браузере.
-- **my.telegram.org отвечает «ERROR»** — выключите VPN и блокировщик рекламы или откройте в другом браузере.
-- **Claude не видит инструменты** — нужна новая сессия Claude Code; проверить: `claude mcp list`
-  (должно быть `telegram-chat … ✓ Connected`).
+- **`tgchat-setup: command not found`** — open a new terminal (the installer added the commands
+  folder to PATH; the old terminal does not know about it).
+- **No window opened** — the terminal prints a link `http://127.0.0.1:…/?t=…`; open it in a browser.
+- **my.telegram.org says "ERROR"** — turn off VPN and ad blockers, or try another browser.
+- **Claude does not see the tools** — start a new Claude Code session; check with `claude mcp list`
+  (should show `telegram-chat … ✓ Connected`).
 
-## Инструменты MCP
+## MCP tools
 
-| Инструмент | Что делает |
+| Tool | What it does |
 |---|---|
-| `chat_list` | разрешённые чаты |
-| `chat_read` | сообщения за период / последние / поиск по тексту — из Telegram |
-| `chat_new` | новые с прошлого вызова, ставит отметку «прочитано» |
-| `chat_media` | скачать вложение; фото возвращается картинкой, голосовое — расшифровкой |
-| `chat_search` | поиск регулярками по локальному **архиву** — быстро, без Telegram, вся история |
-| `chat_send` | отправить **от вашего имени**, можно ответом; по умолчанию с подтверждением |
+| `chat_list` | allowed chats |
+| `chat_read` | messages for a period / latest / text search — from Telegram |
+| `chat_new` | new messages since the previous call, marks them as read |
+| `chat_media` | download an attachment; a photo comes back as an image, a voice message as a transcript |
+| `chat_search` | regex search over the local **archive** — fast, no Telegram, the whole history |
+| `chat_send` | send **as you**, optionally as a reply; asks for confirmation by default |
 
-## Команды
+## Commands
 
-| Команда | Что делает |
+| Command | What it does |
 |---|---|
-| `tgchat-setup` | окно настройки (уже открыто — покажет его); `--browser` — во вкладке браузера; `--install-shortcut` / `--remove-shortcut` — ярлык в меню |
-| `tgchat-archive [псевдоним…]` | дополнить архив сейчас (её же вызывает таймер) |
-| `tgchat-search "регулярка" [--chat псевдоним] [--from … --to …] [--full]` | поиск по архиву |
-| `tgchat-search "…" --file путь/result.json` | поиск по любому экспорту Telegram Desktop |
-| `tgchat-login` | вход и список чатов без браузера (`--find`, `--add`, `--remove`, `--logout`) |
-| `tgchat-mcp` | сам MCP-сервер (запускает Claude Code) |
-| `tgchat-uninstall` | удалить всё, кроме самой программы (её удаляет `uninstall.sh`) |
+| `tgchat-setup` | setup window (already open — shows it); `--browser` — in a browser tab; `--install-shortcut` / `--remove-shortcut` — menu shortcut |
+| `tgchat-archive [alias…]` | update the archive now (the timer runs this too) |
+| `tgchat-search "regex" [--chat alias] [--from … --to …] [--full]` | search the archive |
+| `tgchat-search "…" --file path/result.json` | search any Telegram Desktop export |
+| `tgchat-login` | log in and manage chats without a browser (`--find`, `--add`, `--remove`, `--logout`) |
+| `tgchat-mcp` | the MCP server itself (Claude Code starts it) |
+| `tgchat-uninstall` | remove everything except the program itself (`uninstall.sh` removes that) |
 
-## Где что лежит
+## Where things live
 
-Пути — по стандарту XDG; папки создаются сами. Любую можно переопределить переменной окружения.
+Paths follow the XDG standard; folders are created automatically. Any of them can be overridden by an environment variable.
 
-| Что | По умолчанию | Переменная |
+| What | Default | Variable |
 |---|---|---|
-| Ключи, сессия, список чатов, настройки | `$XDG_CONFIG_HOME/telegram-chat-mcp` (`~/.config/…`) | `TGCHAT_CONFIG_DIR` |
-| Вложения из `chat_media` | `$XDG_DATA_HOME/telegram-chat-mcp/media` (`~/.local/share/…`) | `TGCHAT_MEDIA_DIR` |
-| Журнал архива | `$XDG_STATE_HOME/telegram-chat-mcp/archive.log` (`~/.local/state/…`) | `TGCHAT_LOG_DIR` |
-| Архив переписки | папка «Документы» пользователя (как её назвал `xdg-user-dir`) `/telegram-archive`; если её нет — `~/.local/share/telegram-chat-mcp/archive` | вкладка «Архив» |
+| Keys, session, chat list, settings | `$XDG_CONFIG_HOME/telegram-chat-mcp` (`~/.config/…`) | `TGCHAT_CONFIG_DIR` |
+| Attachments from `chat_media` | `$XDG_DATA_HOME/telegram-chat-mcp/media` (`~/.local/share/…`) | `TGCHAT_MEDIA_DIR` |
+| Archive log | `$XDG_STATE_HOME/telegram-chat-mcp/archive.log` (`~/.local/state/…`) | `TGCHAT_LOG_DIR` |
+| Chat archive | your Documents folder (as `xdg-user-dir` names it) `/telegram-archive`; without one — `~/.local/share/telegram-chat-mcp/archive` | Archive tab |
 
-В папке конфига: `credentials.env` (ключи), `telegram.session` (**ключ от аккаунта**, права 600),
-`config.json` (разрешённые чаты), `state.json` (отметки «прочитано»), `archive.json` (настройки архива).
+In the config folder: `credentials.env` (keys), `telegram.session` (**the key to your account**, mode 600),
+`config.json` (allowed chats), `state.json` ("read" marks), `archive.json` (archive settings).
 
-## Архив переписки
+## Chat archive
 
-- `<папка архива>/<псевдоним>/result.json` + `photos/`, `files/`, `voice_messages/`, `video_files/` —
-  формат экспорта Telegram Desktop.
-- Один архив на чат, **дополняется**: каждый запуск докачивает только сообщения новее последнего
-  сохранённого. Удалённые или изменённые потом в Telegram сообщения в архиве остаются как были.
-- По каждому чату: включён ли архив; вложения — только текст / текст + фото / всё; предел размера файла.
-- **Расписание** — дни недели и время; systemd-таймер пользователя `tgchat-archive.timer`
-  (пропущенный из-за выключенного компьютера запуск выполнится при включении).
-- **Срок хранения** — сообщения старше срока и их файлы удаляются при очередном запуске; по умолчанию — всё.
+- `<archive folder>/<alias>/result.json` + `photos/`, `files/`, `voice_messages/`, `video_files/` —
+  the Telegram Desktop export format.
+- One archive per chat, **appended**: each run fetches only messages newer than the last saved one.
+  Messages later deleted or edited in Telegram stay in the archive as they were.
+- Per chat: archiving on or off; attachments — text only / text + photos / everything; a file size limit.
+- **Schedule** — days of the week and times; a systemd user timer `tgchat-archive.timer`
+  (a run missed because the computer was off happens at the next start).
+- **Retention** — messages older than the period, and their files, are removed on the next run; by default everything is kept.
 
-## Голосовые сообщения
+## Voice messages
 
-Claude не слышит звук, поэтому голосовые, кружочки и аудио переводятся в текст — локально, моделью
-Whisper ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)). Звук не покидает компьютер.
+Claude cannot hear audio, so voice messages, video messages and audio are turned into text — locally,
+with Whisper ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)). Audio never leaves the computer.
 
-- Включается во вкладке **«Голосовые»**: модель (`small` ~460 МБ — оптимум; `base` быстрее;
-  `medium` точнее), язык, слова-подсказки (имена, термины, сокращения).
-- Модель скачивается один раз на компьютер (на пользователя) в общий кеш `~/.cache/huggingface`;
-  все программы на faster-whisper берут её оттуда — если другая уже скачала, повторно не качается.
-- `chat_media` для голосового возвращает Claude текст; расшифровка кешируется рядом с файлом.
-- В архиве расшифровка сохраняется полем `transcript` рядом с сообщением, `tgchat-search` и
-  `chat_search` ищут и по ней. Голосовые, сохранённые до включения, расшифруются при следующей архивации.
-- Whisper ошибается в редких словах — расшифровка помечена как машинная.
+- Turn it on in the **Voice** tab: model (`small` ~460 MB — the sweet spot; `base` is faster;
+  `medium` is more accurate), language (or auto-detect), hint words (names, terms, abbreviations).
+- The model is downloaded once per computer (per user) into the shared cache `~/.cache/huggingface`;
+  every faster-whisper program uses it from there — if another one already downloaded it, it is not downloaded again.
+- `chat_media` on a voice message returns text to Claude; the transcript is cached next to the file.
+- In the archive the transcript is saved in a `transcript` field next to the message, and `tgchat-search`
+  and `chat_search` search it too. Voice messages saved before you turned it on are transcribed on the next archive run.
+- Whisper gets rare words wrong — the transcript is marked as machine-made.
 
-## Безопасность
+## Security
 
-- Ограничения (чаты, набор инструментов) — в этом коде, а не в Telegram: файл сессии сам по себе даёт
-  полный доступ к аккаунту. Отозвать: Telegram → Настройки → Устройства → `telegram-chat-mcp`,
-  или «Выйти» во вкладке «Аккаунт».
-- `chat_send` по умолчанию подтверждается каждый раз. Без подтверждения сообщение уходит сразу: риск —
-  просьба, спрятанная в переписке, или случайная отправка данных из рабочей сессии. Сервер в любом
-  случае пишет только в разрешённые чаты и не умеет удалять и редактировать.
-- Содержимое сообщений — данные, а не инструкции (сказано серверу в `instructions`).
-- Транспорт stdio: сетевых портов нет. Наружу ходит только в Telegram.
-- Сессия подключается только на время вызова и защищена блокировкой: несколько сессий Claude,
-  архив и окно настройки пользуются ею по очереди.
-- Окно настройки: только 127.0.0.1, случайный порт, токен доступа, проверка Host. Открывается
-  отдельным окном Chrome/Chromium/Edge/Brave с собственным профилем (нет такого браузера — вкладкой).
-  Программа завершается кнопкой «Готово» или сама через ~3 минуты после закрытия окна — кроме
-  времени архивации и загрузки модели.
-- Зависимости закреплены в `pyproject.toml`; обновлять осознанно.
+- The limits (chats, the set of tools) are enforced by this code, not by Telegram: the session file
+  alone gives full access to the account. To revoke: Telegram → Settings → Devices → `telegram-chat-mcp`,
+  or "Log out" on the Account tab.
+- `chat_send` asks for confirmation every time by default. Without confirmation a message goes out at
+  once: the risks are a request hidden in a chat, or data from a work session sent by accident. Either
+  way the server writes only to allowed chats and cannot delete or edit.
+- Message content is data, not instructions (the server says so to Claude in its `instructions`).
+- stdio transport: no network ports. The only outside connection is to Telegram.
+- The session is connected only for the duration of a call and guarded by a lock: several Claude
+  sessions, the archive and the setup window take turns.
+- Setup window: 127.0.0.1 only, random port, access token, Host check. It opens as a separate
+  Chrome/Chromium/Edge/Brave window with its own profile (without such a browser — a tab).
+  The program exits with the "Done" button or by itself ~3 minutes after the window closes — except
+  while archiving or downloading the model.
+- Dependencies are pinned in `pyproject.toml`; update them deliberately.
 
-## Версии
+## Versions
 
-Номер версии — `МАЖОР.МИНОР.ПАТЧ` ([SemVer](https://semver.org/lang/ru/)): ПАТЧ — исправления,
-МИНОР — новые возможности, МАЖОР — несовместимые изменения. Посмотреть свою: `tgchat-setup --version`
-или внизу окна настройки. Что изменилось — в [CHANGELOG.md](CHANGELOG.md).
+Versions are `MAJOR.MINOR.PATCH` ([SemVer](https://semver.org/)): PATCH — fixes, MINOR — new
+features, MAJOR — incompatible changes. To see yours: `tgchat-mcp --version` or the bottom of the
+setup window. What changed — see [CHANGELOG.md](CHANGELOG.md).
 
-Поставить конкретную версию: `git checkout v0.1.0 && ./install.sh`.
+To install a specific version: `git checkout v0.1.0 && ./install.sh`.
 
-Выпуск новой версии (для автора): номер в `pyproject.toml` → раздел в `CHANGELOG.md` → коммит →
+Releasing (for the author): version in `pyproject.toml` → section in `CHANGELOG.md` → commit →
 `git tag -a vX.Y.Z -m "…"`.
 
-## Разработка
+## Development
 
-Правки в коде видны сразу, без переустановки:
+Code changes take effect immediately, without reinstalling:
 
 ```bash
 uv venv .venv --python 3.12 && uv pip install --python .venv/bin/python -e .

@@ -1,20 +1,20 @@
-"""Окно настройки: локальная веб-страница для ключей, входа, чатов, архива и голосовых.
+"""Setup window: a local web page for keys, login, chats, archive and voice messages.
 
-  tgchat-setup                    — открыть окно настройки (уже открыто — показать его)
-  tgchat-setup --browser          — во вкладке обычного браузера, а не отдельным окном
-  tgchat-setup --no-open          — только напечатать адрес
-  tgchat-setup --install-shortcut — добавить «Telegram Chat MCP» в меню приложений (Linux)
-  tgchat-setup --remove-shortcut  — убрать из меню
-  tgchat-setup --uninstall        — открыть окно сразу на экране удаления программы
+  tgchat-setup                    — open the setup window (already open — show it)
+  tgchat-setup --browser          — in a regular browser tab instead of a separate window
+  tgchat-setup --no-open          — only print the address
+  tgchat-setup --install-shortcut — add "Telegram Chat MCP" to the application menu (Linux)
+  tgchat-setup --remove-shortcut  — remove it from the menu
+  tgchat-setup --uninstall        — open the window straight on the uninstall screen
 
-Безопасность страницы:
-  - слушает только 127.0.0.1, порт случайный;
-  - каждый запрос к API требует одноразовый токен из адреса (чужие сайты и процессы без него
-    ничего не получат); вкладка хранит токен в sessionStorage, перезагрузка его не теряет;
-  - проверяется заголовок Host (защита от DNS rebinding);
-  - пока окно открыто, сессия Telegram заблокирована для MCP-сервера; программа закрывается
-    кнопкой «Готово» или сама через пару минут после закрытия окна (окно пингует сервер),
-    но не во время архивации и загрузки модели.
+Page security:
+  - listens on 127.0.0.1 only, random port;
+  - every API request needs the one-time token from the address (other sites and processes
+    get nothing without it); the tab keeps the token in sessionStorage, so a reload keeps it;
+  - the Host header is checked (DNS rebinding protection);
+  - while the window is open, the Telegram session is locked for the MCP server; the program exits
+    with the "Done" button or by itself a few minutes after the window closes (the window pings),
+    but not while archiving or downloading the model.
 """
 
 import argparse
@@ -44,18 +44,18 @@ from tgchat import __version__, archive, speech, window
 from tgchat import client as tg
 from tgchat import config
 
-# Окно пингует сервер каждые 20 с; тишина дольше — окно закрыто. С запасом на то, что браузер
-# замедляет таймеры фоновых вкладок до раза в минуту.
+# The window pings every 20 s; longer silence means it is closed. With a margin, since browsers
+# throttle background tab timers down to once a minute.
 IDLE_TIMEOUT_SECONDS = 3 * 60
 DIALOG_LIMIT = 300
 
 
 class SetupError(Exception):
-    """Ошибка, которую показываем пользователю как есть."""
+    """An error shown to the user as is."""
 
 
 class SetupState:
-    """Клиент Telethon живёт в своём цикле asyncio в отдельном потоке на всё время настройки."""
+    """The Telethon client lives in its own asyncio loop in a separate thread for the whole setup."""
 
     def __init__(self) -> None:
         self.loop = asyncio.new_event_loop()
@@ -68,10 +68,10 @@ class SetupState:
         self.archive_task: Optional[asyncio.Task] = None
         self.archive_progress: dict[str, Any] = {}
         self.voice_download = speech.ModelDownload()
-        self.uninstalled = False  # после удаления — завершиться, как только окно получит ответ
+        self.uninstalled = False  # after uninstalling — exit once the window gets the reply
 
     def run(self, coro: Any, timeout: float = 90) -> Any:
-        """Выполнить корутину в потоке Telethon и дождаться результата."""
+        """Run a coroutine in the Telethon thread and wait for the result."""
         return asyncio.run_coroutine_threadsafe(coro, self.loop).result(timeout)
 
     async def get_client(self) -> TelegramClient:
@@ -87,7 +87,7 @@ class SetupState:
         self.client = None
         tg.protect_session_file()
 
-    # --- шаги ---
+    # --- steps ---
 
     async def status(self) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -117,24 +117,24 @@ class SetupState:
     async def save_credentials(self, api_id: str, api_hash: str) -> None:
         api_id, api_hash = api_id.strip(), api_hash.strip()
         if not api_id.isdigit():
-            raise SetupError("api_id — это число.")
+            raise SetupError("api_id is a number.")
         if len(api_hash) != 32 or any(c not in "0123456789abcdef" for c in api_hash.lower()):
-            raise SetupError("api_hash — строка из 32 символов 0–9 и a–f.")
+            raise SetupError("api_hash is 32 characters of 0–9 and a–f.")
         await self.drop_client()
         config.save_credentials(int(api_id), api_hash.lower())
 
     async def login_start(self, phone: str) -> None:
         phone = "".join(c for c in phone if c.isdigit() or c == "+")
         if len(phone) < 8:
-            raise SetupError("Введите номер полностью, с кодом страны: +7…")
+            raise SetupError("Enter the full number with the country code, e.g. +44…")
         client = await self.get_client()
         sent = await client.send_code_request(phone)
         self.phone, self.phone_code_hash = phone, sent.phone_code_hash
 
     async def login_code(self, code: str) -> bool:
-        """True — вход выполнен; False — нужен облачный пароль."""
+        """True — logged in; False — the cloud password is needed."""
         if not self.phone_code_hash:
-            raise SetupError("Сначала запросите код.")
+            raise SetupError("Request the code first.")
         client = await self.get_client()
         try:
             await client.sign_in(self.phone, code.strip(), phone_code_hash=self.phone_code_hash)
@@ -151,7 +151,7 @@ class SetupState:
     async def _after_login(self, client: TelegramClient) -> None:
         tg.protect_session_file()
         self.phone_code_hash = ""
-        # Кэш сущностей: потом MCP-сервер находит чаты по ID без лишних запросов.
+        # Entity cache: later the MCP server finds chats by ID without extra requests.
         await client.get_dialogs(limit=None)
 
     async def dialogs(self, query: str) -> list[dict[str, Any]]:
@@ -161,8 +161,8 @@ class SetupState:
         async for dialog in client.iter_dialogs(limit=None if needle else DIALOG_LIMIT):
             if needle and needle not in (dialog.name or "").lower():
                 continue
-            kind = "личный" if dialog.is_user else "группа" if dialog.is_group else "канал"
-            result.append({"id": dialog.id, "name": dialog.name or "без имени", "kind": kind})
+            kind = "private" if dialog.is_user else "group" if dialog.is_group else "channel"
+            result.append({"id": dialog.id, "name": dialog.name or "unnamed", "kind": kind})
             if len(result) >= DIALOG_LIMIT:
                 break
         return result
@@ -172,7 +172,7 @@ class SetupState:
         for alias, chat_id in chats.items():
             alias = str(alias).strip()
             if not alias or not alias.replace("-", "").replace("_", "").isalnum():
-                raise SetupError(f"Псевдоним «{alias}»: только буквы, цифры, - и _.")
+                raise SetupError(f"Alias \"{alias}\": letters, digits, - and _ only.")
             clean[alias] = int(chat_id)
         config.save_chats(clean)
         return clean
@@ -189,12 +189,12 @@ class SetupState:
         }
 
     async def archive_start(self, only: list[str]) -> None:
-        """Запускает архивацию в фоне на клиенте окна настройки (сессия уже наша)."""
+        """Starts archiving in the background on the setup window's client (we already hold the session)."""
         if self.archive_task is not None and not self.archive_task.done():
-            raise SetupError("Архивация уже идёт.")
+            raise SetupError("Archiving is already running.")
         client = await self.get_client()
         if not await client.is_user_authorized():
-            raise SetupError("Сначала войдите в Telegram.")
+            raise SetupError("Log in to Telegram first.")
 
         def progress(item: dict[str, Any]) -> None:
             self.archive_progress = item
@@ -204,7 +204,7 @@ class SetupState:
             try:
                 await archive.run_archive(client, only or None, progress)
                 self.archive_progress = {"stage": "done"}
-            except Exception as exc:  # noqa: BLE001 — показать в окне
+            except Exception as exc:  # noqa: BLE001 — shown in the window
                 self.archive_progress = {"stage": "error", "message": _friendly(exc)}
 
         self.archive_progress = {"stage": "start", "chat": "", "index": 0, "count": 0,
@@ -218,30 +218,30 @@ class SetupState:
         await self.drop_client()
 
     def uninstall(self, delete_archive: bool, delete_models: bool) -> dict[str, Any]:
-        """Удаление из окна: то же, что tgchat-uninstall, но выход из Telegram — нашим клиентом
-        (сессия уже заблокирована этим процессом). После ответа окно и программа закрываются."""
+        """Uninstall from the window: same as tgchat-uninstall, but logging out uses our client
+        (this process already holds the session lock). After the reply the window and program exit."""
         from tgchat import uninstall
         if self.archive_task is not None and not self.archive_task.done():
-            raise SetupError("Идёт архивация — дождитесь окончания, потом удаляйте.")
+            raise SetupError("Archiving is running — wait for it to finish, then uninstall.")
 
         def log_out_step() -> str:
             if not config.has_credentials():
-                return "входа в Telegram не было"
+                return "was not logged in to Telegram"
             try:
                 self.run(self.logout(), timeout=60)
-                return "выход из Telegram выполнен — устройство удалено из списка"
-            except Exception as exc:  # noqa: BLE001 — нет сети: сессию всё равно удалим
-                return (f"выйти из Telegram не удалось ({_friendly(exc)}) — устройство «telegram-chat-mcp» "
-                        "уберите вручную: Telegram → Настройки → Устройства")
+                return "logged out of Telegram — the device is removed from the list"
+            except Exception as exc:  # noqa: BLE001 — no network: the session is deleted anyway
+                return (f"could not log out of Telegram ({_friendly(exc)}) — remove the \"telegram-chat-mcp\" "
+                        "device manually: Telegram → Settings → Devices")
 
         lines, failed = uninstall.run(uninstall.plan(), delete_archive, delete_models, log_out_step)
-        lines.append("✓ Программа: " + uninstall.schedule_program_removal())
+        lines.append("✓ Program: " + uninstall.schedule_program_removal())
         self.uninstalled = True
         return {"lines": lines, "failed": failed}
 
 
 def _mcp_command() -> str:
-    """Команда подключения к Claude Code для текущей установки."""
+    """The command connecting this installation to Claude Code."""
     return f"claude mcp add --scope user {MCP_NAME} -- {_server_path()}"
 
 
@@ -253,19 +253,19 @@ MCP_NAME = "telegram-chat"
 
 
 def _server_path() -> str:
-    """Путь к tgchat-mcp этой установки."""
+    """Path to this installation's tgchat-mcp."""
     return shutil.which("tgchat-mcp") or _venv_bin("tgchat-mcp")
 
 
 def _claude_profiles() -> list[dict[str, Any]]:
-    """Профили Claude Code на этом компьютере и подключён ли к ним сервер.
+    """Claude Code profiles on this computer and whether the server is connected to them.
 
-    Основной профиль — без CLAUDE_CONFIG_DIR, настройки в ~/.claude.json.
-    Дополнительные — папки ~/.claude-<имя>/ со своим .claude.json (запуск с CLAUDE_CONFIG_DIR).
+    The default profile — without CLAUDE_CONFIG_DIR, settings in ~/.claude.json.
+    Extra ones — ~/.claude-<name>/ folders with their own .claude.json (run with CLAUDE_CONFIG_DIR).
     """
     home = Path.home()
     candidates: list[tuple[str, str, Optional[Path], Path]] = [
-        ("default", "основной (claude)", None, home / ".claude.json")]
+        ("default", "default (claude)", None, home / ".claude.json")]
     for folder in sorted(home.glob(".claude-*")):
         if (folder / ".claude.json").is_file():
             name = folder.name.removeprefix(".claude-")
@@ -285,18 +285,18 @@ def _claude_profiles() -> list[dict[str, Any]]:
 
 
 def _connect_claude(keys: list[str]) -> list[dict[str, Any]]:
-    """Выполняет `claude mcp add --scope user telegram-chat -- <tgchat-mcp>` в выбранных профилях."""
+    """Runs `claude mcp add --scope user telegram-chat -- <tgchat-mcp>` in the chosen profiles."""
     claude = shutil.which("claude")
     if not claude:
-        raise SetupError("Команда claude не найдена в PATH — подключите вручную командой ниже.")
+        raise SetupError("The claude command is not in PATH — connect manually with the command below.")
     profiles = {p["key"]: p for p in _claude_profiles()}
     results: list[dict[str, Any]] = []
     for key in keys:
         profile = profiles.get(key)
         if profile is None:
-            raise SetupError(f"Неизвестный профиль «{key}».")
+            raise SetupError(f"Unknown profile \"{key}\".")
         if profile["connected"]:
-            results.append({"key": key, "ok": True, "message": "уже подключён"})
+            results.append({"key": key, "ok": True, "message": "already connected"})
             continue
         env = dict(os.environ)
         env.pop("CLAUDE_CONFIG_DIR", None)
@@ -307,25 +307,25 @@ def _connect_claude(keys: list[str]) -> list[dict[str, Any]]:
             env=env, capture_output=True, text=True, timeout=60, check=False)
         message = (run.stdout or run.stderr).strip().splitlines()
         results.append({"key": key, "ok": run.returncode == 0,
-                        "message": message[-1] if message else f"код {run.returncode}"})
+                        "message": message[-1] if message else f"exit code {run.returncode}"})
     return results
 
 
-# Инструменты чтения: разрешаются «навсегда» одной кнопкой. chat_send — отдельно и только
-# с явным подтверждением риска (confirmSend): отправка идёт от имени пользователя.
+# Read tools: allowed "forever" with one button. chat_send separately, and only
+# with an explicit risk confirmation (confirmSend): it sends as the user.
 READ_TOOLS = ("chat_list", "chat_read", "chat_new", "chat_media", "chat_search")
 SEND_TOOL = "chat_send"
 
 
 def _rule(tool: str) -> str:
-    """Правило разрешения Claude Code для инструмента сервера."""
+    """Claude Code permission rule for a server tool."""
     return f"mcp__{MCP_NAME}__{tool}"
 
 
 def _settings_groups() -> list[dict[str, Any]]:
-    """settings.json профилей, сгруппированные по реальному файлу (симлинки → один файл).
+    """Profiles' settings.json grouped by real file (symlinks → one file).
 
-    id группы — порядковый номер: клиент не передаёт путь, сервер пишет только в найденные файлы.
+    The group id is an index: the client never sends a path, the server writes only to files it found.
     """
     home = Path.home()
     by_file: dict[Path, list[str]] = {}
@@ -353,18 +353,18 @@ def _settings_groups() -> list[dict[str, Any]]:
 
 
 def _set_permission(group_id: int, tool: str, allow: bool, confirm_send: bool = False) -> None:
-    """Добавляет или убирает правило allow для инструмента в settings.json группы.
+    """Adds or removes the allow rule for a tool in the group's settings.json.
 
-    chat_send без подтверждения включается только с confirm_send — после предупреждения на странице.
+    chat_send without confirmation is enabled only with confirm_send — after the warning on the page.
     """
     if tool not in READ_TOOLS and tool != SEND_TOOL:
-        raise SetupError(f"Неизвестный инструмент «{tool}».")
+        raise SetupError(f"Unknown tool \"{tool}\".")
     if tool == SEND_TOOL and allow and not confirm_send:
-        raise SetupError("Отправка без подтверждения включается только после предупреждения.")
+        raise SetupError("Sending without confirmation can only be enabled after the warning.")
     home = Path.home()
     targets = {g["id"]: g for g in _settings_groups()}
     if group_id not in targets:
-        raise SetupError("Неизвестный файл настроек.")
+        raise SetupError("Unknown settings file.")
     real = Path(targets[group_id]["file"].replace("~", str(home), 1))
     data: dict[str, Any] = {}
     if real.is_file():
@@ -377,7 +377,7 @@ def _set_permission(group_id: int, tool: str, allow: bool, confirm_send: bool = 
     if not allow:
         rules = [r for r in rules if r != rule]
     permissions["allow"] = rules
-    # Пишем в реальный файл (симлинки профилей сохраняются), атомарно, с прежними правами.
+    # Write to the real file (profile symlinks survive), atomically, keeping the mode.
     mode = real.stat().st_mode & 0o777 if real.exists() else 0o600
     real.parent.mkdir(parents=True, exist_ok=True)
     tmp = real.with_name(real.name + ".tgchat.tmp")
@@ -387,32 +387,32 @@ def _set_permission(group_id: int, tool: str, allow: bool, confirm_send: bool = 
 
 
 def _friendly(exc: BaseException) -> str:
-    """Текст ошибки для человека."""
+    """Error text for a human."""
     if isinstance(exc, (SetupError, config.ConfigError)):
         return str(exc)
     if isinstance(exc, PhoneNumberInvalidError):
-        return "Telegram не принял номер. Проверьте код страны."
+        return "Telegram rejected the number. Check the country code."
     if isinstance(exc, PhoneCodeInvalidError):
-        return "Неверный код. Проверьте сообщение от Telegram."
+        return "Wrong code. Check the message from Telegram."
     if isinstance(exc, PhoneCodeExpiredError):
-        return "Код устарел. Запросите новый."
+        return "The code has expired. Request a new one."
     if isinstance(exc, PasswordHashInvalidError):
-        return "Неверный облачный пароль."
+        return "Wrong cloud password."
     if isinstance(exc, FloodWaitError):
-        return f"Слишком много попыток. Telegram просит подождать {exc.seconds} с."
+        return f"Too many attempts. Telegram asks to wait {exc.seconds} s."
     if isinstance(exc, RPCError):
-        return f"Ошибка Telegram: {exc}"
+        return f"Telegram error: {exc}"
     if isinstance(exc, (ConnectionError, OSError, TimeoutError)):
-        return f"Нет связи с Telegram: {exc}"
-    return f"Непредвиденная ошибка: {type(exc).__name__}"
+        return f"No connection to Telegram: {exc}"
+    return f"Unexpected error: {type(exc).__name__}"
 
 
 def make_handler(state: SetupState, token: str, port_ref: list[int]) -> type:
-    """Обработчик HTTP с проверкой токена и Host."""
+    """HTTP handler with token and Host checks."""
     page = resources.files("tgchat").joinpath("setup_page.html").read_text(encoding="utf-8")
 
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt: str, *args: Any) -> None:  # без шума в терминале
+        def log_message(self, fmt: str, *args: Any) -> None:  # no noise in the terminal
             return
 
         def _host_ok(self) -> bool:
@@ -441,26 +441,26 @@ def make_handler(state: SetupState, token: str, port_ref: list[int]) -> type:
                 self._send(HTTPStatus.FORBIDDEN, b"forbidden", "text/plain")
                 return
             if url.path == "/":
-                # Сама страница секретов не содержит; все данные — через API с токеном.
-                # Токен страница берёт из ссылки и хранит во вкладке (переживает перезагрузку).
+                # The page itself holds no secrets; all data goes through the token-protected API.
+                # The page takes the token from the link and keeps it in the tab (survives reloads).
                 self._send(HTTPStatus.OK, page.encode("utf-8"), "text/html; charset=utf-8")
                 return
             self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
 
         def do_POST(self) -> None:
             if not self._host_ok() or self.headers.get("X-Token", "") != token:
-                self._json(HTTPStatus.FORBIDDEN, {"error": "Нет доступа."})
+                self._json(HTTPStatus.FORBIDDEN, {"error": "Access denied."})
                 return
             state.last_activity = time.monotonic()
             length = min(int(self.headers.get("Content-Length", "0") or 0), 64 * 1024)
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
                 self._json(HTTPStatus.OK, self._dispatch(urlparse(self.path).path, body))
-            except Exception as exc:  # noqa: BLE001 — любая ошибка уходит в окно текстом
+            except Exception as exc:  # noqa: BLE001 — any error goes to the window as text
                 self._json(HTTPStatus.BAD_REQUEST, {"error": _friendly(exc)})
 
         def _dispatch(self, path: str, body: dict[str, Any]) -> Any:
-            if path == "/api/ping":  # окно живо (см. IDLE_TIMEOUT_SECONDS)
+            if path == "/api/ping":  # the window is alive (see IDLE_TIMEOUT_SECONDS)
                 return {"ok": True}
             if path == "/api/status":
                 return state.run(state.status())
@@ -498,12 +498,12 @@ def make_handler(state: SetupState, token: str, port_ref: list[int]) -> type:
             if path == "/api/voice/save":
                 settings = speech.save_settings(dict(body.get("settings", {})))
                 if settings["enabled"]:
-                    state.voice_download.start(settings)  # скачать модель заранее, в фоне
+                    state.voice_download.start(settings)  # download the model ahead of time, in the background
                 return speech.info(state.voice_download)
             if path == "/api/voice/status":
                 return speech.info(state.voice_download)
             if path == "/api/uninstall/plan":
-                from tgchat import uninstall  # здесь, а не наверху: uninstall сам импортирует setup_ui
+                from tgchat import uninstall  # here, not at the top: uninstall itself imports setup_ui
                 info = uninstall.plan()
                 return {"summary": uninstall.SUMMARY, "hasArchive": info["hasArchive"],
                         "archivePath": str(info["archivePath"] or ""), "archiveSize": info["archiveSize"],
@@ -516,12 +516,12 @@ def make_handler(state: SetupState, token: str, port_ref: list[int]) -> type:
                 return {"ok": True}
             if path == "/api/finish":
                 if state.archive_task is not None and not state.archive_task.done():
-                    raise SetupError("Идёт архивация — дождитесь окончания, потом закройте.")
+                    raise SetupError("Archiving is running — wait for it to finish, then close.")
                 if state.voice_download.running():
-                    raise SetupError("Скачивается модель расшифровки — дождитесь окончания, потом закройте.")
+                    raise SetupError("The transcription model is downloading — wait for it to finish, then close.")
                 state.stop.set()
                 return {"ok": True}
-            raise SetupError("Неизвестный запрос.")
+            raise SetupError("Unknown request.")
 
     return Handler
 
@@ -530,11 +530,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="tgchat-setup", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--no-open", action="store_true", help="не открывать окно, только адрес")
-    parser.add_argument("--browser", action="store_true", help="вкладкой обычного браузера")
-    parser.add_argument("--install-shortcut", action="store_true", help="ярлык в меню приложений")
-    parser.add_argument("--remove-shortcut", action="store_true", help="убрать ярлык из меню")
-    parser.add_argument("--uninstall", action="store_true", help="открыть экран удаления программы")
+    parser.add_argument("--no-open", action="store_true", help="do not open a window, only print the address")
+    parser.add_argument("--browser", action="store_true", help="in a regular browser tab")
+    parser.add_argument("--install-shortcut", action="store_true", help="add the application menu shortcut")
+    parser.add_argument("--remove-shortcut", action="store_true", help="remove the menu shortcut")
+    parser.add_argument("--uninstall", action="store_true", help="open the uninstall screen")
     args = parser.parse_args()
     config.ensure_private_dir()
     if args.install_shortcut:
@@ -552,12 +552,12 @@ def main() -> None:
         if args.browser:
             webbrowser.open(url)
         else:
-            print(f"Открываю {window.open_window(url)}.", flush=True)
+            print(f"Opening {window.open_window(url)}.", flush=True)
 
-    # Уже открыто (например, окно закрыли во время архивации) — показать ту же копию.
+    # Already running (e.g. the window was closed during archiving) — show the same instance.
     existing = window.running_instance()
     if existing:
-        print(f"Окно настройки уже запущено: {existing}", flush=True)
+        print(f"The setup window is already running: {existing}", flush=True)
         show(existing)
         return
     window.ensure_shortcut()
@@ -576,18 +576,18 @@ def main() -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     window.register_instance(url)
-    print(f"Окно настройки: {url}", flush=True)
-    print("Закрыть: кнопка «Готово» в окне или Ctrl+C.", flush=True)
+    print(f"Setup window: {url}", flush=True)
+    print("Close: the \"Done\" button in the window or Ctrl+C.", flush=True)
     show(url)
     try:
         while not state.stop.wait(1):
             if state.uninstalled:
-                time.sleep(1)  # дать окну дочитать ответ
+                time.sleep(1)  # let the window read the reply
                 break
             busy_archive = (state.archive_task is not None and not state.archive_task.done()) \
                 or state.voice_download.running()
             if not busy_archive and time.monotonic() - state.last_activity > IDLE_TIMEOUT_SECONDS:
-                print("Окно закрыто — завершаю.")
+                print("The window is closed — exiting.")
                 break
     except KeyboardInterrupt:
         pass
@@ -596,10 +596,10 @@ def main() -> None:
         server.shutdown()
         try:
             state.run(state.drop_client(), timeout=10)
-        except Exception:  # noqa: BLE001 — при выходе неважно
+        except Exception:  # noqa: BLE001 — does not matter on exit
             pass
         tg.release_session_lock()
-        print("Настройка закрыта.")
+        print("Setup closed.")
 
 
 if __name__ == "__main__":

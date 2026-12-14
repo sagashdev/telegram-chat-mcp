@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Удаление telegram-chat-mcp: ./uninstall.sh
+# Uninstall telegram-chat-mcp: ./uninstall.sh
 #
-# Что делает (сначала покажет план и спросит):
-#   1. выключает и удаляет таймер архива;
-#   2. убирает сервер и разрешения из профилей Claude Code;
-#   3. выходит из Telegram (устройство пропадает из списка) и удаляет ключи, сессию, настройки;
-#   4. удаляет ярлык в меню, вложения, профиль окна и саму программу.
-# Архив переписки и модель распознавания речи — только если ответите «да».
+# What it does (shows the plan and asks first):
+#   1. disables and removes the archive timer;
+#   2. removes the server and permissions from Claude Code profiles;
+#   3. logs out of Telegram (the device leaves the list) and deletes keys, session, settings;
+#   4. removes the menu shortcut, attachments, the window profile and the program itself.
+# The chat archive and the speech recognition model only if you answer "yes".
 #
-# Ключи: --yes — без вопросов (архив и модель сохраняются).
+# Options: --yes — no questions (the archive and the model are kept).
 set -euo pipefail
 
 say()  { printf '\033[1;34m▸\033[0m %s\n' "$*"; }
@@ -18,7 +18,7 @@ fail() { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 case "${1:-}" in
   ""|--yes) ;;
   -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-  *) fail "Неизвестный ключ: $1 (есть только --yes)" ;;
+  *) fail "Unknown option: $1 (only --yes)" ;;
 esac
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,17 +30,17 @@ elif command -v uv >/dev/null 2>&1 && [ -x "$(uv tool dir --bin 2>/dev/null)/tgc
 elif [ -x "$PROJECT_DIR/.venv/bin/tgchat-uninstall" ]; then
   UNINSTALL="$PROJECT_DIR/.venv/bin/tgchat-uninstall"
 fi
-[ -n "$UNINSTALL" ] || fail "telegram-chat-mcp не установлен (команда tgchat-uninstall не найдена)."
+[ -n "$UNINSTALL" ] || fail "telegram-chat-mcp is not installed (no tgchat-uninstall command)."
 
-# 1–4: всё, кроме самой программы. Отказ или ошибка — программу не трогаем.
-"$UNINSTALL" "$@" || fail "Удаление прервано — программа оставлена, можно повторить ./uninstall.sh"
+# 1–4: everything but the program itself. On refusal or error the program stays.
+"$UNINSTALL" "$@" || fail "Uninstall stopped — the program is kept; you can run ./uninstall.sh again"
 
-# Сама программа
+# The program itself
 if command -v uv >/dev/null 2>&1 && uv tool list 2>/dev/null | grep -q '^telegram-chat-mcp '; then
   uv tool uninstall telegram-chat-mcp >/dev/null
-  ok "Программа удалена"
+  ok "Program removed"
 fi
 if [ -d "$PROJECT_DIR/.venv" ] && [ "$UNINSTALL" = "$PROJECT_DIR/.venv/bin/tgchat-uninstall" ]; then
-  say "Окружение разработчика $PROJECT_DIR/.venv оставлено — удалите папку проекта сами, если не нужна."
+  say "Developer environment $PROJECT_DIR/.venv is kept — delete the project folder yourself if not needed."
 fi
-ok "telegram-chat-mcp удалён"
+ok "telegram-chat-mcp is uninstalled"

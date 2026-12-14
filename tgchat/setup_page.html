@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>telegram-chat-mcp — настройка</title>
+<title>telegram-chat-mcp — setup</title>
 <style>
   :root {
     --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #6b7280; --line: #e3e6eb;
@@ -58,8 +58,8 @@
   .settings-only { display: none; }
   body.settings .settings-only, body.view-uninstall .settings-only { display: block; }
   #un-result { white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
-  /* Пока не пришло состояние (/api/status ходит в Telegram, 1–2 с) — только «Загрузка…»,
-     иначе на миг мелькает пустой мастер, а потом страница перестраивается во вкладки. */
+  /* Until the state arrives (/api/status talks to Telegram, 1–2 s) — only "Loading…",
+     otherwise an empty wizard flashes before the page switches to tabs. */
   body.loading main > *:not(#loading):not(h1) { display: none !important; }
   #loading { display: none; color: var(--muted); margin-top: 24px; }
   body.loading #loading { display: flex; align-items: center; gap: 10px; }
@@ -97,185 +97,185 @@
 <body class="loading">
 <main>
   <h1>telegram-chat-mcp</h1>
-  <div id="loading"><span class="spinner"></span> Загрузка — проверяю вход в Telegram…</div>
-  <p class="sub" id="subtitle">Настройка доступа Claude к выбранным чатам Telegram. Всё хранится только на этом компьютере.</p>
+  <div id="loading"><span class="spinner"></span> Loading — checking the Telegram login…</div>
+  <p class="sub" id="subtitle">Give Claude access to the Telegram chats you choose. Everything stays on this computer.</p>
   <div id="send-banner" class="warn hidden" style="border-left-color:var(--err);color:var(--err);margin:0 0 14px">
-    ⚠ Отправка сообщений без подтверждения включена — вкладка «Разрешения», переключатель <code>chat_send</code>.</div>
+    ⚠ Sending messages without confirmation is on — Permissions tab, <code>chat_send</code> switch.</div>
   <nav class="tabs hidden" id="tabs">
-    <button data-tab="chats" onclick="openTab('chats')">Чаты</button>
-    <button data-tab="perms" onclick="openTab('perms')">Разрешения</button>
-    <button data-tab="archive" onclick="openTab('archive')">Архив</button>
-    <button data-tab="voice" onclick="openTab('voice')">Голосовые</button>
-    <button data-tab="connect" onclick="openTab('connect')">Подключение</button>
-    <button data-tab="account" onclick="openTab('account')">Аккаунт</button>
+    <button data-tab="chats" onclick="openTab('chats')">Chats</button>
+    <button data-tab="perms" onclick="openTab('perms')">Permissions</button>
+    <button data-tab="archive" onclick="openTab('archive')">Archive</button>
+    <button data-tab="voice" onclick="openTab('voice')">Voice</button>
+    <button data-tab="connect" onclick="openTab('connect')">Connection</button>
+    <button data-tab="account" onclick="openTab('account')">Account</button>
   </nav>
 
   <section id="s1">
-    <h2><span class="num">1</span> Ключи приложения Telegram</h2>
-    <div id="s1-done" class="hidden"><span class="ok">✓ Ключи сохранены.</span>
-      <button class="ghost" onclick="show('s1-form', true)">Изменить</button></div>
+    <h2><span class="num">1</span> Telegram app keys</h2>
+    <div id="s1-done" class="hidden"><span class="ok">✓ Keys saved.</span>
+      <button class="ghost" onclick="show('s1-form', true)">Change</button></div>
     <div id="s1-form">
       <ol class="how">
-        <li>Откройте <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">my.telegram.org/apps</a>
-            и войдите (код придёт в приложение Telegram).</li>
-        <li>Создайте приложение: любое название, Platform — Desktop. Бесплатно.</li>
-        <li>Скопируйте сюда <b>App api_id</b> и <b>App api_hash</b>.</li>
+        <li>Open <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">my.telegram.org/apps</a>
+            and log in (the code arrives in the Telegram app).</li>
+        <li>Create an application: any name, Platform — Desktop. It is free.</li>
+        <li>Copy <b>App api_id</b> and <b>App api_hash</b> here.</li>
       </ol>
       <label for="apiId">api_id</label><input id="apiId" type="text" inputmode="numeric" autocomplete="off">
       <label for="apiHash">api_hash</label><input id="apiHash" type="password" autocomplete="off">
-      <button onclick="saveCredentials()">Сохранить</button>
+      <button onclick="saveCredentials()">Save</button>
       <div class="err" id="s1-err"></div>
     </div>
   </section>
 
   <section id="s2" class="locked">
-    <h2><span class="num">2</span> Вход в аккаунт</h2>
+    <h2><span class="num">2</span> Log in</h2>
     <div id="s2-done" class="hidden">
-      <span class="ok">✓ Вход выполнен:</span> <b id="me"></b>
-      <p class="hint">В Telegram → Настройки → Устройства этот вход называется «telegram-chat-mcp».</p>
-      <button class="ghost" onclick="logout()">Выйти и удалить сессию</button>
+      <span class="ok">✓ Logged in:</span> <b id="me"></b>
+      <p class="hint">In Telegram → Settings → Devices this login is called "telegram-chat-mcp".</p>
+      <button class="ghost" onclick="logout()">Log out and delete the session</button>
     </div>
     <div id="s2-phone">
-      <label for="phone">Номер телефона</label>
-      <input id="phone" type="tel" placeholder="+7 7xx xxx xx xx" autocomplete="off">
-      <button onclick="loginStart()">Получить код</button>
+      <label for="phone">Phone number</label>
+      <input id="phone" type="tel" placeholder="+44 7700 900123" autocomplete="off">
+      <button onclick="loginStart()">Get code</button>
     </div>
     <div id="s2-code" class="hidden">
-      <label for="code">Код из Telegram (придёт в приложение, от «Telegram»)</label>
+      <label for="code">Code from Telegram (arrives in the app, from "Telegram")</label>
       <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code">
-      <div class="row"><button onclick="loginCode()">Войти</button>
-        <button class="ghost" onclick="show('s2-phone', true); show('s2-code', false)">Другой номер</button></div>
+      <div class="row"><button onclick="loginCode()">Log in</button>
+        <button class="ghost" onclick="show('s2-phone', true); show('s2-code', false)">Another number</button></div>
     </div>
     <div id="s2-pass" class="hidden">
-      <label for="password">Облачный пароль (двухэтапная проверка)</label>
+      <label for="password">Cloud password (two-step verification)</label>
       <input id="password" type="password" autocomplete="current-password">
-      <button onclick="loginPassword()">Войти</button>
+      <button onclick="loginPassword()">Log in</button>
     </div>
     <div class="err" id="s2-err"></div>
   </section>
 
   <section id="s3" class="locked">
-    <h2><span class="num">3</span> Разрешённые чаты</h2>
-    <p class="hint">Claude увидит только отмеченные чаты. Псевдоним — короткое имя, по которому Claude обращается к чату.</p>
+    <h2><span class="num">3</span> Allowed chats</h2>
+    <p class="hint">Claude sees only the chats you tick. The alias is a short name Claude uses for the chat.</p>
     <div class="row">
-      <input id="q" type="text" placeholder="Поиск по имени" style="flex:1" onkeydown="if(event.key==='Enter')loadDialogs()">
-      <button onclick="loadDialogs()" style="margin-top:0">Найти</button>
+      <input id="q" type="text" placeholder="Search by name" style="flex:1" onkeydown="if(event.key==='Enter')loadDialogs()">
+      <button onclick="loadDialogs()" style="margin-top:0">Find</button>
     </div>
-    <div class="list" id="dialogs"><div class="item" style="display:block;color:var(--muted)">Загрузка…</div></div>
-    <button onclick="saveChats()">Сохранить выбор</button>
-    <span id="s3-saved" class="ok hidden" style="margin-left:8px">✓ Сохранено</span>
+    <div class="list" id="dialogs"><div class="item" style="display:block;color:var(--muted)">Loading…</div></div>
+    <button onclick="saveChats()">Save selection</button>
+    <span id="s3-saved" class="ok hidden" style="margin-left:8px">✓ Saved</span>
     <div class="err" id="s3-err"></div>
   </section>
 
   <section id="s4" class="locked">
-    <h2><span class="num">4</span> Подключить к Claude Code</h2>
-    <p class="hint">Отметьте профили Claude Code, в которых нужен доступ к чатам:</p>
+    <h2><span class="num">4</span> Connect to Claude Code</h2>
+    <p class="hint">Tick the Claude Code profiles that should have access to the chats:</p>
     <div class="list" id="profiles"></div>
-    <button onclick="connectClaude()">Подключить</button>
+    <button onclick="connectClaude()">Connect</button>
     <div class="err" id="s4-err"></div>
-    <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Подключить вручную, командой</summary>
+    <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Connect manually with a command</summary>
       <code class="cmd" id="cmd" style="margin-top:8px"></code>
-      <div class="row"><button class="ghost" onclick="copyCmd()">Скопировать</button><span id="copied" class="ok hidden">✓</span></div>
+      <div class="row"><button class="ghost" onclick="copyCmd()">Copy</button><span id="copied" class="ok hidden">✓</span></div>
     </details>
-    <p class="hint">После подключения откройте <b>новую</b> сессию Claude — в уже открытых инструменты не появятся.</p>
+    <p class="hint">After connecting, start a <b>new</b> Claude session — sessions already open will not get the tools.</p>
   </section>
 
   <section id="s5" class="locked">
-    <h2><span class="num">5</span> Разрешения Claude</h2>
-    <p class="hint">Что Claude может делать без вопроса. Остальное — с подтверждением в окне Claude.
-      Записывается в <code>permissions.allow</code> настроек профиля.</p>
+    <h2><span class="num">5</span> Claude permissions</h2>
+    <p class="hint">What Claude may do without asking. Everything else asks for confirmation in Claude.
+      Stored in <code>permissions.allow</code> of the profile settings.</p>
     <div id="perms-tip" class="warn" style="margin:0 0 12px"></div>
     <div id="perms"></div>
     <div class="err" id="s5-err"></div>
   </section>
 
   <section id="s6" class="locked">
-    <h2><span class="num">6</span> Архив переписки <span class="kind" style="font-weight:400">— необязательно</span></h2>
-    <p class="hint">Копия сообщений на этом компьютере: дополняется новыми, работает, даже если сообщения
-      удалят в Telegram. Формат — как экспорт Telegram Desktop.</p>
-    <label for="arch-dir">Папка архива</label>
+    <h2><span class="num">6</span> Chat archive <span class="kind" style="font-weight:400">— optional</span></h2>
+    <p class="hint">A copy of the messages on this computer: new ones are appended, and it is kept even if messages
+      are deleted in Telegram. Same format as a Telegram Desktop export.</p>
+    <label for="arch-dir">Archive folder</label>
     <input id="arch-dir" type="text">
     <p class="hint" id="arch-path"></p>
 
-    <label>Чаты</label>
+    <label>Chats</label>
     <div class="list" id="arch-chats" style="max-height:none"></div>
 
-    <label style="margin-top:14px"><input type="checkbox" id="arch-on"> Запускать по расписанию</label>
+    <label style="margin-top:14px"><input type="checkbox" id="arch-on"> Run on a schedule</label>
     <div id="arch-sched">
       <div class="row" id="arch-days" style="margin-top:6px"></div>
-      <label for="arch-times">Время (через запятую, ЧЧ:ММ)</label>
+      <label for="arch-times">Time (comma-separated, HH:MM)</label>
       <input id="arch-times" type="text" placeholder="21:00">
-      <p class="hint">Если компьютер был выключен в это время — архив обновится при следующем включении.</p>
+      <p class="hint">If the computer was off at that time, the archive updates the next time it starts.</p>
     </div>
 
-    <label for="arch-ret">Хранить сообщения</label>
+    <label for="arch-ret">Keep messages</label>
     <select id="arch-ret" style="padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit">
-      <option value="0">всё время</option><option value="90">3 месяца</option><option value="180">6 месяцев</option>
-      <option value="365">1 год</option><option value="730">2 года</option><option value="1825">5 лет</option>
+      <option value="0">forever</option><option value="90">3 months</option><option value="180">6 months</option>
+      <option value="365">1 year</option><option value="730">2 years</option><option value="1825">5 years</option>
     </select>
-    <p class="hint">Сообщения старше срока и их файлы удаляются из архива при очередном запуске.</p>
+    <p class="hint">Messages older than this, and their files, are removed from the archive on the next run.</p>
 
     <div class="row">
-      <button onclick="saveArchive()">Сохранить</button>
-      <button class="ghost" id="arch-run" onclick="runArchive()">Архивировать сейчас</button>
-      <span id="arch-saved" class="ok hidden">✓ Сохранено</span>
+      <button onclick="saveArchive()">Save</button>
+      <button class="ghost" id="arch-run" onclick="runArchive()">Archive now</button>
+      <span id="arch-saved" class="ok hidden">✓ Saved</span>
     </div>
     <div class="err" id="s6-err"></div>
     <div class="progress hidden" id="arch-progress">
       <div class="title" id="arch-p-title"></div>
       <div class="bar" id="arch-p-bar"><div class="fill" id="arch-p-fill" style="width:0"></div></div>
       <div class="line"><span id="arch-p-left"></span><span id="arch-p-right"></span></div>
-      <p class="hint">Окно можно закрыть — архивация продолжится. Открыть снова: «Telegram Chat MCP» в меню
-        приложений или <code>tgchat-setup</code>.</p>
+      <p class="hint">You can close the window — archiving continues. To reopen: "Telegram Chat MCP" in the application
+        menu or <code>tgchat-setup</code>.</p>
     </div>
     <div class="warn" id="arch-status" style="margin-top:12px"></div>
   </section>
 
   <section id="s7" class="locked">
-    <h2><span class="num">7</span> Голосовые сообщения <span class="kind" style="font-weight:400">— необязательно</span></h2>
-    <p class="hint">Claude не слышит звук — голосовые, кружочки и аудио переводятся в текст. Расшифровка
-      локальная (Whisper): звук не покидает компьютер, интернет нужен только чтобы один раз скачать модель.</p>
-    <label><input type="checkbox" id="voice-on"> Расшифровывать голосовые</label>
-    <p class="hint">Claude получает текст, когда открывает голосовое; в архив расшифровка пишется рядом с
-      сообщением, и по ней работает поиск. Уже сохранённые голосовые расшифруются при следующей архивации.</p>
-    <label for="voice-model">Модель</label>
+    <h2><span class="num">7</span> Voice messages <span class="kind" style="font-weight:400">— optional</span></h2>
+    <p class="hint">Claude cannot hear audio, so voice messages, video messages and audio are turned into text. Transcription
+      is local (Whisper): audio never leaves the computer; internet is needed only to download the model once.</p>
+    <label><input type="checkbox" id="voice-on"> Transcribe voice messages</label>
+    <p class="hint">Claude gets the text when it opens a voice message; the archive stores the transcript next to the
+      message, and search covers it. Voice messages already archived are transcribed on the next archive run.</p>
+    <label for="voice-model">Model</label>
     <select id="voice-model" class="select"></select>
     <p class="hint" id="voice-model-hint"></p>
-    <label for="voice-lang">Язык речи</label>
+    <label for="voice-lang">Speech language</label>
     <select id="voice-lang" class="select"></select>
-    <label for="voice-prompt">Слова, которые часто звучат <span class="kind">(необязательно)</span></label>
-    <input id="voice-prompt" type="text" placeholder="названия, имена, термины — через запятую">
-    <p class="hint">Помогают модели правильно писать редкие слова и сокращения.</p>
+    <label for="voice-prompt">Words that come up often <span class="kind">(optional)</span></label>
+    <input id="voice-prompt" type="text" placeholder="names, terms, abbreviations — comma-separated">
+    <p class="hint">They help the model spell rare words and abbreviations correctly.</p>
     <div class="row">
-      <button onclick="saveVoice()">Сохранить</button>
-      <span id="voice-saved" class="ok hidden">✓ Сохранено</span>
+      <button onclick="saveVoice()">Save</button>
+      <span id="voice-saved" class="ok hidden">✓ Saved</span>
     </div>
     <div class="err" id="s7-err"></div>
     <div class="progress hidden" id="voice-progress">
-      <div class="title">⏳ Скачиваю модель — один раз, потом работает без интернета</div>
+      <div class="title">⏳ Downloading the model — once; after that it works offline</div>
       <div class="bar indeterminate"><div class="fill"></div></div>
     </div>
     <div class="warn" id="voice-status" style="margin-top:12px"></div>
   </section>
 
   <section id="s8" class="settings-only">
-    <h2>Удаление программы</h2>
-    <p class="hint" id="un-summary">Будет удалено: …</p>
+    <h2>Uninstall</h2>
+    <p class="hint" id="un-summary">Will be removed: …</p>
     <label class="hidden" id="un-archive-row"><input type="checkbox" id="un-archive">
-      Удалить и архив переписки <span class="kind" id="un-archive-info"></span></label>
-    <p class="hint hidden" id="un-archive-hint">Это копия ваших переписок с вложениями — восстановить её будет нельзя.
-      Без галочки архив останется на диске.</p>
+      Also delete the chat archive <span class="kind" id="un-archive-info"></span></label>
+    <p class="hint hidden" id="un-archive-hint">It is a copy of your conversations with attachments — it cannot be restored.
+      Unticked, the archive stays on disk.</p>
     <label class="hidden" id="un-models-row"><input type="checkbox" id="un-models">
-      Удалить модель распознавания речи Whisper <span class="kind" id="un-models-info"></span></label>
-    <p class="hint hidden" id="un-models-hint">Модель лежит в общем кеше: если ею пользуются другие программы, они скачают её заново при следующем голосовом.</p>
-    <p class="hint hidden" id="un-dev">Программа запущена из окружения разработчика — его и папку проекта удалите сами.</p>
-    <button class="danger" onclick="uninstallApp()">Удалить telegram-chat-mcp</button>
+      Delete the Whisper speech recognition model <span class="kind" id="un-models-info"></span></label>
+    <p class="hint hidden" id="un-models-hint">The model lives in a shared cache: other programs using it will download it again on their next voice message.</p>
+    <p class="hint hidden" id="un-dev">Running from a developer environment — delete it and the project folder yourself.</p>
+    <button class="danger" onclick="uninstallApp()">Uninstall telegram-chat-mcp</button>
     <div class="err" id="s8-err"></div>
   </section>
 
   <footer>
     <span class="hint" id="footer-hint"></span>
-    <button onclick="finish()">Готово — закрыть настройку</button>
+    <button onclick="finish()">Done — close setup</button>
   </footer>
 </main>
 <div class="modal-bg hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -283,21 +283,21 @@
     <h3 id="modal-title"></h3>
     <div class="body" id="modal-body"></div>
     <div class="actions">
-      <button class="ghost" id="modal-cancel">Отмена</button>
+      <button class="ghost" id="modal-cancel">Cancel</button>
       <button id="modal-ok"></button>
     </div>
   </div>
 </div>
 <script>
-  // Токен из ссылки запоминаем во вкладке: перезагрузка страницы его не теряет,
-  // а в адресной строке и истории браузера он не остаётся.
+  // Remember the token from the link in the tab: a page reload keeps it,
+  // and it does not stay in the address bar or browser history.
   const fromUrl = new URLSearchParams(location.search).get('t');
   if (fromUrl) sessionStorage.setItem('tgchat-token', fromUrl);
   const TOKEN = sessionStorage.getItem('tgchat-token') || '';
-  // Пункт «Удалить … полностью» по правой кнопке на иконке открывает окно с view=uninstall.
+  // The "Uninstall … completely" right-click item on the icon opens the window with view=uninstall.
   const VIEW = new URLSearchParams(location.search).get('view') || '';
   history.replaceState(null, '', '/');
-  let selected = {};                              // id -> псевдоним
+  let selected = {};                              // id -> alias
 
   async function api(path, body) {
     const r = await fetch('/api/' + path, {
@@ -305,7 +305,7 @@
       body: JSON.stringify(body || {})
     });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.error || 'Ошибка');
+    if (!r.ok) throw new Error(data.error || 'Error');
     return data;
   }
   const $ = id => document.getElementById(id);
@@ -366,7 +366,7 @@
       $('password').value = ''; show('s2-pass', false); await refresh();
     } catch (e) { setErr('s2-err', e); } }); }
 
-  // Своё окно подтверждения по центру страницы вместо системного confirm().
+  // Our own centered confirmation dialog instead of the system confirm().
   function askConfirm({title, html, okText, danger}) {
     return new Promise(resolve => {
       $('modal-title').textContent = title;
@@ -385,14 +385,14 @@
       document.addEventListener('keydown', onKey);
       $('modal-ok').onclick = () => close(true);
       $('modal-cancel').onclick = () => close(false);
-      $('modal').onclick = e => { if (e.target === $('modal')) close(false); };   // клик по фону — отмена
+      $('modal').onclick = e => { if (e.target === $('modal')) close(false); };   // a click on the backdrop cancels
     });
   }
 
   let uninstallPlan = null;
   async function loadUninstallPlan() {
     const p = uninstallPlan = await api('uninstall/plan');
-    $('un-summary').textContent = 'Будет удалено: ' + p.summary + '.';
+    $('un-summary').textContent = 'Will be removed: ' + p.summary + '.';
     show('un-archive-row', p.hasArchive); show('un-archive-hint', p.hasArchive);
     $('un-archive-info').textContent = p.hasArchive ? `(${p.archivePath}, ${p.archiveSize})` : '';
     show('un-models-row', p.hasModels); show('un-models-hint', p.hasModels);
@@ -402,32 +402,33 @@
 
   async function uninstallApp() {
     const extra = [];
-    if ($('un-archive').checked) extra.push('<b>архив переписки</b>');
-    if ($('un-models').checked) extra.push('<b>модель Whisper</b>');
-    const ok = await askConfirm({title: 'Удалить telegram-chat-mcp?', okText: 'Удалить', danger: true,
-      html: 'Claude потеряет доступ к Telegram, вход будет завершён, настройки удалены.' +
-            (extra.length ? ' Также будут удалены: ' + extra.join(' и ') + '.' : ' Архив переписки останется.') +
-            '<br><br>Отменить это нельзя.'});
+    if ($('un-archive').checked) extra.push('<b>the chat archive</b>');
+    if ($('un-models').checked) extra.push('<b>the Whisper model</b>');
+    const ok = await askConfirm({title: 'Uninstall telegram-chat-mcp?', okText: 'Uninstall', danger: true,
+      html: 'Claude loses access to Telegram, the login is ended and settings are deleted.' +
+            (extra.length ? ' Also removed: ' + extra.join(' and ') + '.' : ' The chat archive stays.') +
+            '<br><br>This cannot be undone.'});
     if (!ok) return;
     busy(null, async () => {
       try { setErr('s8-err');
         const r = await api('uninstall/run', {archive: $('un-archive').checked, models: $('un-models').checked});
-        document.querySelector('main').innerHTML = '<h1>' + (r.failed ? 'Удалено, но не всё' : 'telegram-chat-mcp удалён') +
-          '</h1><div id="un-result"></div><p class="sub">Окно можно закрыть.</p>';
+        document.querySelector('main').innerHTML = '<h1>' + (r.failed ? 'Removed, but not everything' : 'telegram-chat-mcp is uninstalled') +
+          '</h1><div id="un-result"></div><p class="sub">You can close this window.</p>';
         $('un-result').textContent = r.lines.join('\n');
       } catch (e) { setErr('s8-err', e); } });
   }
 
   async function logout() {
-    const ok = await askConfirm({title: 'Выйти из Telegram?', okText: 'Выйти', danger: true,
-      html: 'Сессия будет завершена в Telegram и удалена с этого компьютера. Claude потеряет доступ к ' +
-            'переписке, пока вы не войдёте снова.'});
+    const ok = await askConfirm({title: 'Log out of Telegram?', okText: 'Log out', danger: true,
+      html: 'The session is ended in Telegram and deleted from this computer. Claude loses access to ' +
+            'your chats until you log in again.'});
     if (!ok) return;
     busy(null, async () => { try { await api('logout'); $('dialogs').dataset.loaded = '';
       show('s2-phone', true); await refresh(); } catch (e) { setErr('s2-err', e); } }); }
 
   function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
   function suggest(name) {
+    // Alias from the chat name: Cyrillic (Russian, Kazakh) is transliterated to Latin.
     const map = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',
       о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ы:'y',э:'e',ю:'yu',я:'ya',
       ә:'a',ғ:'g',қ:'k',ң:'n',ө:'o',ұ:'u',ү:'u',һ:'h',і:'i'};
@@ -436,10 +437,10 @@
   }
 
   function loadDialogs() { busy(null, async () => {
-    try { setErr('s3-err'); $('dialogs').innerHTML = '<div class="item" style="display:block;color:var(--muted)">Загрузка…</div>';
+    try { setErr('s3-err'); $('dialogs').innerHTML = '<div class="item" style="display:block;color:var(--muted)">Loading…</div>';
       const list = await api('dialogs', {query: $('q').value});
       $('dialogs').dataset.loaded = '1';
-      // выбранные сверху
+      // selected ones first
       list.sort((a, b) => (b.id in selected) - (a.id in selected));
       $('dialogs').innerHTML = list.map(d => `
         <div class="item">
@@ -447,7 +448,7 @@
           <div>${esc(d.name)}<span class="kind">${d.kind}</span></div>
           <input type="text" data-alias="${d.id}" value="${esc(selected[d.id] || suggest(d.name))}"
                  ${d.id in selected ? '' : 'disabled'} oninput="selected[${d.id}] = this.value">
-        </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">Ничего не найдено</div>';
+        </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">Nothing found</div>';
     } catch (e) { setErr('s3-err', e); } }); }
 
   function toggle(cb) {
@@ -460,11 +461,11 @@
   function saveChats() { busy(null, async () => {
     try { setErr('s3-err'); const chats = {};
       for (const [id, alias] of Object.entries(selected)) {
-        if (chats[alias] !== undefined) throw new Error('Псевдоним «' + alias + '» использован дважды.');
+        if (chats[alias] !== undefined) throw new Error('Alias "' + alias + '" is used twice.');
         chats[alias] = Number(id);
       }
       await api('chats', {chats}); show('s3-saved', true); done('s3', Object.keys(chats).length > 0);
-      // Список чатов архива строится из разрешённых — после изменения перерисовать вкладку «Архив».
+      // The archive chat list comes from the allowed chats — redraw the Archive tab after a change.
       renderArchive(await api('archive/status'));
     } catch (e) { setErr('s3-err', e); } }); }
 
@@ -474,14 +475,14 @@
       <div class="item" style="grid-template-columns:22px 1fr auto">
         <input type="checkbox" data-profile="${esc(p.key)}" ${p.connected ? 'checked disabled' : 'checked'}>
         <div>${esc(p.label)}</div>
-        <span class="${p.connected ? 'ok' : 'kind'}">${p.connected ? '✓ подключён' : 'не подключён'}</span>
-      </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">Профили Claude Code не найдены</div>';
+        <span class="${p.connected ? 'ok' : 'kind'}">${p.connected ? '✓ connected' : 'not connected'}</span>
+      </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">No Claude Code profiles found</div>';
   }
 
   function connectClaude() { busy(null, async () => {
     try { setErr('s4-err');
       const keys = [...document.querySelectorAll('[data-profile]')].filter(c => c.checked && !c.disabled).map(c => c.dataset.profile);
-      if (!keys.length) { setErr('s4-err', 'Нечего подключать — все отмеченные уже подключены.'); return; }
+      if (!keys.length) { setErr('s4-err', 'Nothing to connect — all ticked profiles are already connected.'); return; }
       const res = await api('claude/connect', {profiles: keys});
       const bad = res.filter(r => !r.ok);
       if (bad.length) setErr('s4-err', bad.map(r => r.key + ': ' + r.message).join('; '));
@@ -492,7 +493,7 @@
 
   function enterSettings() {
     document.body.classList.add('settings');
-    $('subtitle').textContent = 'Настройки. Изменения сохраняются сразу; новые сессии Claude подхватят их при запуске.';
+    $('subtitle').textContent = 'Settings. Changes are saved right away; new Claude sessions pick them up on start.';
     show('tabs', true);
     openTab(sessionStorage.getItem('tgchat-tab') || 'chats');
   }
@@ -506,49 +507,49 @@
   }
 
   const TOOL_INFO = {
-    chat_list: ['chat_list', 'список разрешённых чатов'],
-    chat_read: ['chat_read', 'читать сообщения за период, искать по тексту'],
-    chat_new: ['chat_new', 'читать новые сообщения и отмечать прочитанными'],
-    chat_media: ['chat_media', 'скачивать фото и файлы, расшифровывать голосовые'],
-    chat_search: ['chat_search', 'искать по локальному архиву переписки'],
+    chat_list: ['chat_list', 'list the allowed chats'],
+    chat_read: ['chat_read', 'read messages for a period, search by text'],
+    chat_new: ['chat_new', 'read new messages and mark them as read'],
+    chat_media: ['chat_media', 'download photos and files, transcribe voice messages'],
+    chat_search: ['chat_search', 'search the local chat archive'],
   };
 
   function renderPerms(groups) {
     $('perms').innerHTML = groups.map(g => `
       <div class="list" style="margin-bottom:12px; max-height:none">
-        <div class="perm" style="background:var(--bg)"><div><b>Профили: ${g.profiles.map(p => p === 'default' ? 'основной' : esc(p)).join(', ')}</b>
-          <small>${esc(g.file)}${g.profiles.length > 1 ? ' — общий файл' : ''}</small></div>
-          <button class="ghost" style="margin:0" onclick="setAll(${g.id}, true)">Разрешить всё чтение</button></div>
+        <div class="perm" style="background:var(--bg)"><div><b>Profiles: ${g.profiles.map(p => p === 'default' ? 'default' : esc(p)).join(', ')}</b>
+          <small>${esc(g.file)}${g.profiles.length > 1 ? ' — shared file' : ''}</small></div>
+          <button class="ghost" style="margin:0" onclick="setAll(${g.id}, true)">Allow all reading</button></div>
         ${Object.entries(TOOL_INFO).map(([tool, [name, desc]]) => `
           <div class="perm"><div><code>${name}</code><small>${desc}</small></div>
             <label class="switch"><input type="checkbox" ${g.tools[tool] ? 'checked' : ''}
-              onchange="setPerm(${g.id}, '${tool}', this.checked)">без вопроса</label></div>`).join('')}
+              onchange="setPerm(${g.id}, '${tool}', this.checked)">without asking</label></div>`).join('')}
         <div class="perm"${g.sendAllowed ? ' style="background:color-mix(in srgb, var(--err) 10%, transparent)"' : ''}>
-          <div><code>chat_send</code><small>отправка сообщений от вашего имени</small>
-          ${g.sendAllowed ? '<small class="err" style="margin:0">⚠ отправка без подтверждения</small>' : ''}</div>
+          <div><code>chat_send</code><small>send messages as you</small>
+          ${g.sendAllowed ? '<small class="err" style="margin:0">⚠ sending without confirmation</small>' : ''}</div>
           <label class="switch"><input type="checkbox" ${g.sendAllowed ? 'checked' : ''}
-            onchange="toggleSend(${g.id}, this)">без вопроса</label></div>
-      </div>`).join('') || '<p class="hint">Профили Claude Code не найдены.</p>';
+            onchange="toggleSend(${g.id}, this)">without asking</label></div>
+      </div>`).join('') || '<p class="hint">No Claude Code profiles found.</p>';
     done('s5', groups.some(g => Object.values(g.tools).some(Boolean)));
     const allRead = groups.some(g => Object.values(g.tools).every(Boolean));
     $('perms-tip').innerHTML = allRead
-      ? '<span class="ok">✓ Чтение разрешено без вопроса.</span> Claude читает переписку сам; ' +
-        (groups.some(g => g.sendAllowed) ? 'отправка — <b>без подтверждения</b>.' : 'отправка — с вашим подтверждением.')
-      : '<b>Рекомендуем:</b> нажмите «Разрешить всё чтение» у нужных профилей. Тогда Claude сможет читать ' +
-        'переписку без вопроса, а отправка останется с вашим подтверждением.';
+      ? '<span class="ok">✓ Reading is allowed without asking.</span> Claude reads chats on its own; ' +
+        (groups.some(g => g.sendAllowed) ? 'sending — <b>without confirmation</b>.' : 'sending — with your confirmation.')
+      : '<b>Recommended:</b> click "Allow all reading" for the profiles you use. Claude can then read ' +
+        'chats without asking, while sending still needs your confirmation.';
     const anySend = groups.some(g => g.sendAllowed);
     show('send-banner', anySend);
   }
 
   async function toggleSend(group, cb) {
     if (cb.checked) {
-      const ok = await askConfirm({title: 'Отправка без подтверждения', okText: 'Включить', danger: true,
-        html: 'Claude сможет отправлять сообщения <b>от вашего имени</b> в разрешённые чаты, ' +
-              'и вы узнаете об этом только после отправки.<ul>' +
-              '<li>просьба, спрятанная в переписке или на скриншоте;</li>' +
-              '<li>случайная отправка данных из рабочей сессии;</li>' +
-              '<li>ответ не в тот чат.</li></ul>' +
-              'Claude всё равно отправляет только по вашей просьбе. Выключить можно в любой момент.'});
+      const ok = await askConfirm({title: 'Sending without confirmation', okText: 'Turn on', danger: true,
+        html: 'Claude will be able to send messages <b>as you</b> to the allowed chats, ' +
+              'and you will only find out after they are sent. Risks:<ul>' +
+              '<li>a request hidden in a chat or a screenshot;</li>' +
+              '<li>data from a work session sent by accident;</li>' +
+              '<li>a reply to the wrong chat.</li></ul>' +
+              'Claude still sends only when you ask. You can turn this off at any time.'});
       if (!ok) { cb.checked = false; return; }
     }
     try { setErr('s5-err');
@@ -565,8 +566,8 @@
     for (const tool of Object.keys(TOOL_INFO)) await setPerm(group, tool, allow);
   }
 
-  const DAY_NAMES = {Mon: 'Пн', Tue: 'Вт', Wed: 'Ср', Thu: 'Чт', Fri: 'Пт', Sat: 'Сб', Sun: 'Вс'};
-  const MEDIA_NAMES = {none: 'только текст', photos: 'текст + фото', all: 'всё (фото, файлы, голосовые)'};
+  const DAY_NAMES = {Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri', Sat: 'Sat', Sun: 'Sun'};
+  const MEDIA_NAMES = {none: 'text only', photos: 'text + photos', all: 'everything (photos, files, voice)'};
   let archivePoll = null;
 
   function renderArchive(a) {
@@ -578,7 +579,7 @@
       $('arch-times').value = st.schedule.times.join(', ');
       $('arch-ret').value = String(st.retentionDays);
       if (![...$('arch-ret').options].some(o => o.value === String(st.retentionDays))) {
-        $('arch-ret').add(new Option(st.retentionDays + ' дн.', String(st.retentionDays)));
+        $('arch-ret').add(new Option(st.retentionDays + ' days', String(st.retentionDays)));
         $('arch-ret').value = String(st.retentionDays);
       }
       $('arch-days').innerHTML = Object.entries(DAY_NAMES).map(([k, v]) =>
@@ -591,32 +592,32 @@
           <select data-media="${esc(alias)}" style="padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
             ${Object.entries(MEDIA_NAMES).map(([k, v]) => `<option value="${k}" ${c.media === k ? 'selected' : ''}>${v}</option>`).join('')}
           </select>
-          <label class="switch" title="Не скачивать файлы больше этого размера">
-            <input type="text" data-max="${esc(alias)}" value="${c.maxFileMb}" style="width:46px;padding:4px 6px"> МБ</label>
-        </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">Сначала отметьте чаты на вкладке «Чаты»</div>';
+          <label class="switch" title="Do not download files larger than this">
+            <input type="text" data-max="${esc(alias)}" value="${c.maxFileMb}" style="width:46px;padding:4px 6px"> MB</label>
+        </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">First tick chats on the Chats tab</div>';
     }
-    $('arch-path').textContent = 'Будет: ' + a.path + '/<псевдоним>/result.json';
+    $('arch-path').textContent = 'Saved to: ' + a.path + '/<alias>/result.json';
     show('arch-sched', $('arch-on').checked);
     $('arch-on').onchange = () => show('arch-sched', $('arch-on').checked);
 
     renderProgress(a);
     const lines = [];
     if (!a.running && a.progress && a.progress.stage === 'error')
-      lines.push('<span class="err">Ошибка архивации: ' + esc(a.progress.message) + '</span>');
+      lines.push('<span class="err">Archiving error: ' + esc(a.progress.message) + '</span>');
     if (a.timer.available) lines.push(a.timer.active
-      ? 'Расписание включено, следующий запуск: <b>' + esc(a.timer.next || '—') + '</b>'
-      : 'Расписание выключено — архив обновляется только кнопкой.');
+      ? 'Schedule is on, next run: <b>' + esc(a.timer.next || '—') + '</b>'
+      : 'Schedule is off — the archive updates only with the button.');
     const r = a.report;
     if (r && r.finishedAt) {
-      lines.push('Последний запуск: ' + esc(r.finishedAt.replace('T', ' ').slice(0, 16)));
+      lines.push('Last run: ' + esc(r.finishedAt.replace('T', ' ').slice(0, 16)));
       for (const [alias, item] of Object.entries(r.chats || {})) {
         lines.push('&nbsp;&nbsp;' + esc(alias) + ': ' + (item.error
-          ? '<span class="err">ошибка — ' + esc(item.error) + '</span>'
-          : `+${item.added} новых, всего ${item.total}` + (item.removed ? `, удалено по сроку ${item.removed}` : '')
-            + (item.transcribed ? `, расшифровано голосовых ${item.transcribed}` : '')));
+          ? '<span class="err">error — ' + esc(item.error) + '</span>'
+          : `+${item.added} new, ${item.total} total` + (item.removed ? `, ${item.removed} removed by retention` : '')
+            + (item.transcribed ? `, ${item.transcribed} voice messages transcribed` : '')));
       }
     }
-    $('arch-status').innerHTML = lines.join('<br>') || 'Архив ещё не создавался.';
+    $('arch-status').innerHTML = lines.join('<br>') || 'No archive yet.';
     $('arch-run').disabled = a.running;
     done('s6', !!(r && r.finishedAt) || a.timer.active);
     if (a.running && !archivePoll) archivePoll = setInterval(pollArchive, 1000);
@@ -624,29 +625,29 @@
   }
 
   function fmtBytes(n) {
-    if (n < 1024 * 1024) return Math.round(n / 1024) + ' КБ';
-    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace('.0', '') + ' МБ';
-    return (n / 1024 / 1024 / 1024).toFixed(2) + ' ГБ';
+    if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace('.0', '') + ' MB';
+    return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
   }
-  const num = n => Number(n).toLocaleString('ru-RU');
+  const num = n => Number(n).toLocaleString('en-US');
 
   function renderProgress(a) {
     show('arch-progress', a.running);
     if (!a.running) return;
     const p = a.progress || {};
-    const chatPart = p.chat ? `«${esc(p.chat)}»` + (p.count > 1 ? ` — чат ${p.index} из ${p.count}` : '') : 'подготовка…';
-    $('arch-p-title').innerHTML = '⏳ Архивация: ' + chatPart;
+    const chatPart = p.chat ? `"${esc(p.chat)}"` + (p.count > 1 ? ` — chat ${p.index} of ${p.count}` : '') : 'preparing…';
+    $('arch-p-title').innerHTML = '⏳ Archiving: ' + chatPart;
     const known = p.expected !== null && p.expected !== undefined && p.expected > 0;
     $('arch-p-bar').classList.toggle('indeterminate', !known);
     const pct = known ? Math.min(100, Math.floor(p.processed * 100 / p.expected)) : 0;
     $('arch-p-fill').style.width = known ? pct + '%' : '';
-    const unit = p.stage === 'voice' ? 'голосовых расшифровано' : 'сообщений';
-    if (p.stage === 'voice') $('arch-p-title').innerHTML += ' — расшифровка сохранённых раньше голосовых';
+    const unit = p.stage === 'voice' ? 'voice messages transcribed' : 'messages';
+    if (p.stage === 'voice') $('arch-p-title').innerHTML += ' — transcribing previously saved voice messages';
     $('arch-p-left').textContent = known
-      ? `${num(p.processed)} из ${p.stage === 'voice' ? '' : '~'}${num(p.expected)} ${unit} · ${pct}%`
-      : (p.processed ? `${num(p.processed)} ${unit}` : 'получаю список сообщений…');
+      ? `${num(p.processed)} of ${p.stage === 'voice' ? '' : '~'}${num(p.expected)} ${unit} · ${pct}%`
+      : (p.processed ? `${num(p.processed)} ${unit}` : 'fetching the message list…');
     const right = [];
-    if (p.files) right.push(`${num(p.files)} файлов · ${fmtBytes(p.bytes)}`);
+    if (p.files) right.push(`${num(p.files)} files · ${fmtBytes(p.bytes)}`);
     if (p.voices) right.push(`🎤 ${num(p.voices)}`);
     $('arch-p-right').textContent = right.join(' · ');
   }
@@ -687,7 +688,7 @@
     if (!$('s7').contains(document.activeElement)) {
       $('voice-on').checked = st.enabled;
       $('voice-model').innerHTML = Object.entries(v.models).map(([m, i]) =>
-        `<option value="${m}">${m} — ${esc(i.size)}${v.cached[m] ? ', скачана' : ''}</option>`).join('');
+        `<option value="${m}">${m} — ${esc(i.size)}${v.cached[m] ? ', downloaded' : ''}</option>`).join('');
       $('voice-model').value = st.model;
       $('voice-lang').innerHTML = Object.entries(v.languages).map(([k, name]) =>
         `<option value="${k}">${esc(name)}</option>`).join('');
@@ -700,12 +701,12 @@
     const downloading = d.state === 'running';
     show('voice-progress', downloading);
     let status;
-    if (!v.installed) status = '<span class="err">Не установлен faster-whisper — переустановите программу: ./install.sh</span>';
+    if (!v.installed) status = '<span class="err">faster-whisper is not installed — reinstall the program: ./install.sh</span>';
     else if (d.state === 'error') status = '<span class="err">' + esc(d.error) + '</span>';
-    else if (!st.enabled) status = 'Расшифровка выключена.';
+    else if (!st.enabled) status = 'Transcription is off.';
     else if (downloading) status = '';
-    else if (v.cached[st.model]) status = '✓ Включено, модель <b>' + esc(st.model) + '</b> скачана — работает без интернета.';
-    else status = 'Включено. Модель <b>' + esc(st.model) + '</b> скачается при сохранении.';
+    else if (v.cached[st.model]) status = '✓ On, model <b>' + esc(st.model) + '</b> is downloaded — works offline.';
+    else status = 'On. Model <b>' + esc(st.model) + '</b> downloads when you save.';
     $('voice-status').innerHTML = status;
     show('voice-status', !!status);
     done('s7', st.enabled && v.cached[st.model]);
@@ -727,14 +728,14 @@
   function copyCmd() { navigator.clipboard.writeText($('cmd').textContent).then(() => show('copied', true)); }
 
   function finish() { busy(null, async () => { await api('finish');
-    window.close();  // окно приложения закрывается; обычная вкладка — нет, тогда сообщение ниже
-    document.querySelector('main').innerHTML = '<h1>Настройка закрыта</h1><p class="sub">Вкладку можно закрыть. ' +
-      'Снова открыть — «Telegram Chat MCP» в меню приложений или <code>tgchat-setup</code>.</p>'; }); }
+    window.close();  // an app window closes; a regular tab does not, so show the message below
+    document.querySelector('main').innerHTML = '<h1>Setup closed</h1><p class="sub">You can close this tab. ' +
+      'To reopen: "Telegram Chat MCP" in the application menu or <code>tgchat-setup</code>.</p>'; }); }
 
   if (!TOKEN) {
     document.body.classList.remove('loading');
-    document.querySelector('main').innerHTML = '<h1>Нужна ссылка из терминала</h1><p class="sub">' +
-      'Откройте адрес с <code>?t=…</code>, который напечатала команда <code>tgchat-setup</code>.</p>';
+    document.querySelector('main').innerHTML = '<h1>Open the link from the terminal</h1><p class="sub">' +
+      'Open the address with <code>?t=…</code> that the <code>tgchat-setup</code> command printed.</p>';
   } else {
     refresh().then(() => {
         if (VIEW === 'uninstall') {
@@ -745,7 +746,7 @@
         return loadUninstallPlan();
       }).catch(e => setErr('s1-err', e))
       .finally(() => document.body.classList.remove('loading'));
-    // Пульс: пока окно открыто, программа не завершается; закрыли окно — через пару минут выйдет.
+    // Heartbeat: while the window is open the program keeps running; once closed, it exits in a few minutes.
     setInterval(() => api('ping').catch(() => {}), 20000);
   }
 </script>

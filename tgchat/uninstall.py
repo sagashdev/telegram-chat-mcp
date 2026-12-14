@@ -1,13 +1,13 @@
-"""Удаление telegram-chat-mcp со всеми следами; архив и модель — по вопросу.
+"""Uninstall telegram-chat-mcp with every trace; the archive and the model only if you say so.
 
-  tgchat-uninstall          — показать план, спросить и удалить
-  tgchat-uninstall --yes    — без вопросов: архив и модель Whisper сохраняются
+  tgchat-uninstall          — show the plan, ask, then remove
+  tgchat-uninstall --yes    — no questions: the archive and the Whisper model are kept
 
-Саму программу (uv tool) удаляет uninstall.sh после этой команды: программа не удаляет себя,
-пока работает.
+The program itself (uv tool) is removed by uninstall.sh after this command: a program does not
+remove itself while running.
 
-Порядок важен: сначала читаем, где архив и что подключено, потом выходим из Telegram (нужны
-ключи и сессия), и только потом удаляем папку конфига.
+Order matters: first read where the archive is and what is connected, then log out of Telegram
+(needs the keys and the session), and only then delete the config folder.
 """
 
 import argparse
@@ -34,42 +34,42 @@ def _size(path: Path) -> int:
 
 
 def _human(size: int) -> str:
-    for unit, step in (("ГБ", 1 << 30), ("МБ", 1 << 20), ("КБ", 1 << 10)):
+    for unit, step in (("GB", 1 << 30), ("MB", 1 << 20), ("KB", 1 << 10)):
         if size >= step:
             return f"{size / step:.1f} {unit}".replace(".0 ", " ")
-    return f"{size} Б"
+    return f"{size} B"
 
 
 def _ask(question: str, default: bool) -> bool:
-    hint = "[Д/н]" if default else "[д/Н]"
+    hint = "[Y/n]" if default else "[y/N]"
     try:
         answer = input(f"{question} {hint} ").strip().lower()
     except EOFError:
         return default
     if not answer:
         return default
-    return answer[0] in ("д", "y", "l")  # «l» — «д» в английской раскладке
+    return answer[0] in ("y", "д")
 
 
-# --- шаги ---
+# --- steps ---
 
 def remove_timer() -> str:
     units = archive._units_dir()
     timer = units / f"{archive.UNIT}.timer"
     service = units / f"{archive.UNIT}.service"
     if not timer.exists() and not service.exists():
-        return "таймера архива не было"
+        return "there was no archive timer"
     if shutil.which("systemctl"):
         archive._systemctl("disable", "--now", f"{archive.UNIT}.timer")
     timer.unlink(missing_ok=True)
     service.unlink(missing_ok=True)
     if shutil.which("systemctl"):
         archive._systemctl("daemon-reload")
-    return "таймер архива выключен и удалён"
+    return "archive timer disabled and removed"
 
 
 def _write_json_keep_mode(real: Path, data: dict[str, Any]) -> None:
-    """Атомарная запись с прежними правами; симлинки на файл сохраняются (пишем в реальный)."""
+    """Atomic write keeping the mode; symlinks to the file survive (we write to the real file)."""
     mode = real.stat().st_mode & 0o777
     tmp = real.with_name(real.name + ".tgchat.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -92,14 +92,14 @@ def remove_from_claude() -> list[str]:
             run = subprocess.run([claude, "mcp", "remove", "--scope", "user", setup_ui.MCP_NAME],
                                  env=env, capture_output=True, text=True, timeout=60, check=False)
             removed = run.returncode == 0
-        if not removed:  # нет claude в PATH или он не справился — правим .claude.json сами
+        if not removed:  # no claude in PATH or it failed — edit .claude.json ourselves
             folder = Path(profile["configDir"]) if profile["configDir"] else None
             file = (folder / ".claude.json") if folder else Path.home() / ".claude.json"
             real = file.resolve()
             data = json.loads(real.read_text(encoding="utf-8"))
             (data.get("mcpServers") or {}).pop(setup_ui.MCP_NAME, None)
             _write_json_keep_mode(real, data)
-        done.append(f"сервер убран из профиля Claude «{profile['label']}»")
+        done.append(f"server removed from Claude profile \"{profile['label']}\"")
 
     home = Path.home()
     for group in setup_ui._settings_groups():
@@ -112,21 +112,21 @@ def remove_from_claude() -> list[str]:
         if len(kept) != len(rules):
             data["permissions"]["allow"] = kept
             _write_json_keep_mode(real, data)
-            done.append(f"разрешения убраны из {group['file']} ({len(rules) - len(kept)})")
-    return done or ["в профилях Claude сервера и разрешений не было"]
+            done.append(f"permissions removed from {group['file']} ({len(rules) - len(kept)})")
+    return done or ["no server or permissions in Claude profiles"]
 
 
 async def _log_out() -> str:
     if not config.has_credentials() or not Path(f"{config.SESSION_FILE}.session").exists():
-        return "входа в Telegram не было"
+        return "was not logged in to Telegram"
     tg.acquire_session_lock()
     client = tg.make_client()
     try:
         await client.connect()
         if await client.is_user_authorized():
-            await client.log_out()  # устройство пропадает из «Устройств» Telegram
-            return "выход из Telegram выполнен — устройство удалено из списка"
-        return "сессия уже не действовала"
+            await client.log_out()  # the device disappears from Telegram's Devices
+            return "logged out of Telegram — the device is removed from the list"
+        return "the session was no longer valid"
     finally:
         if client.is_connected():
             await client.disconnect()
@@ -136,9 +136,9 @@ async def _log_out() -> str:
 def log_out() -> str:
     try:
         return asyncio.run(_log_out())
-    except Exception as exc:  # noqa: BLE001 — нет сети и т.п.: сессию всё равно удалим
-        return (f"выйти из Telegram не удалось ({type(exc).__name__}) — файл сессии удалён, "
-                "но устройство «telegram-chat-mcp» уберите вручную: Telegram → Настройки → Устройства")
+    except Exception as exc:  # noqa: BLE001 — no network etc.: the session is deleted anyway
+        return (f"could not log out of Telegram ({type(exc).__name__}) — the session file is deleted, "
+                "but remove the \"telegram-chat-mcp\" device manually: Telegram → Settings → Devices")
 
 
 def _whisper_repos() -> list[Path]:
@@ -149,44 +149,44 @@ def _whisper_repos() -> list[Path]:
 
 
 def _model_files(repo: Path) -> set[Path]:
-    """Реальные файлы модели: в кеше Hugging Face это симлинки на blobs (иногда общие для кеша)."""
+    """The model's real files: in the Hugging Face cache these are symlinks to blobs (sometimes shared)."""
     return {Path(os.path.realpath(p)) for p in repo.rglob("*") if p.is_symlink() or p.is_file()}
 
 
 def remove_models(repos: list[Path]) -> str:
     hub = repos[0].parent
     ours = set().union(*(_model_files(r) for r in repos))
-    # Файл, на который ссылается ещё какая-то модель из кеша, не трогаем.
+    # A file another cached model also points to is left alone.
     others = set().union(*(_model_files(r) for r in hub.glob("models--*") if r not in repos))
     for path in ours - others:
         if path.is_file():
             path.unlink()
     for repo in repos:
         shutil.rmtree(repo, ignore_errors=True)
-    return "модели Whisper удалены"
+    return "Whisper models removed"
 
 
 def remove_local_data(archive_path: Optional[Path], keep_archive: bool) -> list[str]:
     done: list[str] = []
-    done.append(window.remove_shortcut())  # до удаления конфига: пишет туда отметку
+    done.append(window.remove_shortcut())  # before deleting the config: it writes a marker there
     for folder in (config.CONFIG_DIR, config.LOG_DIR):
         if folder.exists():
             shutil.rmtree(folder)
-            done.append(f"удалено: {folder}")
+            done.append(f"removed: {folder}")
     if config.DATA_DIR.exists():
-        # Архив может лежать внутри папки данных (если нет «Документов») — его не трогаем.
+        # The archive may live inside the data folder (when there is no Documents) — leave it.
         for item in config.DATA_DIR.iterdir():
             if keep_archive and archive_path and (item == archive_path or archive_path.is_relative_to(item)):
                 continue
             shutil.rmtree(item) if item.is_dir() else item.unlink()
         if not any(config.DATA_DIR.iterdir()):
             config.DATA_DIR.rmdir()
-        done.append(f"удалено: {config.DATA_DIR} (вложения, профиль окна)")
+        done.append(f"removed: {config.DATA_DIR} (attachments, window profile)")
     if config.MEDIA_DIR.exists() and not config.MEDIA_DIR.is_relative_to(config.DATA_DIR):
         shutil.rmtree(config.MEDIA_DIR)
     if not keep_archive and archive_path and archive_path.exists():
         shutil.rmtree(archive_path)
-        done.append(f"удалён архив переписки: {archive_path}")
+        done.append(f"chat archive removed: {archive_path}")
     return done
 
 
@@ -201,7 +201,7 @@ def _uv() -> Optional[str]:
 
 
 def installed_as_tool() -> bool:
-    """Программа поставлена через uv tool (install.sh), а не окружением разработчика."""
+    """The program is installed with uv tool (install.sh), not a developer environment."""
     uv = _uv()
     if not uv:
         return False
@@ -211,18 +211,18 @@ def installed_as_tool() -> bool:
 
 
 def schedule_program_removal() -> str:
-    """Удаляет саму программу после выхода этого процесса (для кнопки в окне)."""
+    """Removes the program itself after this process exits (for the button in the window)."""
     if not installed_as_tool():
-        return (f"программа запущена из окружения разработчика ({sys.prefix}) — его удалите сами "
-                "вместе с папкой проекта")
+        return (f"running from a developer environment ({sys.prefix}) — delete it yourself "
+                "together with the project folder")
     subprocess.Popen(["sh", "-c", f'sleep 3; "{_uv()}" tool uninstall telegram-chat-mcp'],
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                      start_new_session=True)
-    return "программа удалится через несколько секунд, после закрытия окна"
+    return "the program will be removed in a few seconds, after the window closes"
 
 
 def plan() -> dict[str, Any]:
-    """Что найдено на компьютере: архив и модели — для вопросов перед удалением."""
+    """What is on the computer: the archive and models — for the questions before uninstalling."""
     archive_path: Optional[Path] = None
     if config.ARCHIVE_SETTINGS_FILE.exists():
         archive_path = archive.archive_dir(archive.load_settings())
@@ -242,33 +242,34 @@ def plan() -> dict[str, Any]:
 
 def run(info: dict[str, Any], delete_archive: bool, delete_models: bool,
         log_out_step: Optional[Callable[[], str]] = None) -> tuple[list[str], bool]:
-    """Выполняет удаление. Возвращает (строки отчёта, были ли ошибки). Шаги независимы."""
+    """Runs the uninstall. Returns (report lines, whether anything failed). Steps are independent."""
     steps: list[tuple[str, Callable[[], Any]]] = [
-        ("Таймер архива", remove_timer),
+        ("Archive timer", remove_timer),
         ("Claude Code", remove_from_claude),
         ("Telegram", log_out_step or log_out),
-        ("Файлы программы", lambda: remove_local_data(info["archivePath"], not delete_archive)),
+        ("Program files", lambda: remove_local_data(info["archivePath"], not delete_archive)),
     ]
     if delete_models and info["models"]:
-        steps.append(("Модель Whisper", lambda: remove_models(info["models"])))
+        steps.append(("Whisper model", lambda: remove_models(info["models"])))
     lines: list[str] = []
     failed = False
     for title, step in steps:
         try:
             result = step()
             lines += [f"✓ {title}: {line}" for line in (result if isinstance(result, list) else [result])]
-        except Exception as exc:  # noqa: BLE001 — остальные шаги всё равно выполняем
+        except Exception as exc:  # noqa: BLE001 — the remaining steps still run
             failed = True
             lines.append(f"✗ {title}: {type(exc).__name__}: {exc}")
     if info["hasArchive"] and not delete_archive:
-        lines.append(f"Архив переписки сохранён: {info['archivePath']}")
+        lines.append(f"Chat archive kept: {info['archivePath']}")
     if info["models"] and not delete_models:
-        lines.append(f"Модель Whisper оставлена: {info['modelsDir']} (общий кеш Hugging Face)")
+        lines.append(f"Whisper model kept: {info['modelsDir']} (shared Hugging Face cache)")
     return lines, failed
 
 
-SUMMARY = ("таймер архива, сервер и разрешения в профилях Claude Code, вход в Telegram (устройство "
-           "пропадёт из списка), ключи и настройки, ярлык в меню, вложения, профиль окна, сама программа")
+SUMMARY = ("the archive timer, the server and permissions in Claude Code profiles, the Telegram login "
+           "(the device leaves the list), keys and settings, the menu shortcut, attachments, the window "
+           "profile, the program itself")
 
 
 def main() -> None:
@@ -276,25 +277,25 @@ def main() -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--yes", action="store_true",
-                        help="не спрашивать; архив и модель Whisper сохраняются")
+                        help="do not ask; the archive and the Whisper model are kept")
     args = parser.parse_args()
 
     if window.running_instance():
-        sys.exit("Открыто окно настройки — закройте его кнопкой «Готово» и повторите.")
+        sys.exit("The setup window is open — close it with \"Done\" and try again.")
     info = plan()
-    print(f"Будет удалено: {SUMMARY}.")
-    if not args.yes and not _ask("Удалить telegram-chat-mcp?", default=False):
-        sys.exit("Отменено, ничего не удалено.")
+    print(f"Will be removed: {SUMMARY}.")
+    if not args.yes and not _ask("Uninstall telegram-chat-mcp?", default=False):
+        sys.exit("Cancelled, nothing removed.")
     delete_archive = False
     if info["hasArchive"] and not args.yes:
-        delete_archive = _ask(f"Удалить и архив переписки ({info['archivePath']}, {info['archiveSize']})? "
-                              "Это копия ваших переписок с вложениями, восстановить её будет нельзя.",
+        delete_archive = _ask(f"Also delete the chat archive ({info['archivePath']}, {info['archiveSize']})? "
+                              "It is a copy of your conversations with attachments; it cannot be restored.",
                               default=False)
     delete_models = False
     if info["models"] and not args.yes:
-        delete_models = _ask(f"Удалить модель распознавания речи Whisper ({info['modelsSize']})? Если ею "
-                             "пользуются другие программы, они скачают её "
-                             "заново при следующем голосовом.", default=False)
+        delete_models = _ask(f"Delete the Whisper speech recognition model ({info['modelsSize']})? Other "
+                             "programs using it will download it again on their next voice message.",
+                             default=False)
     lines, failed = run(info, delete_archive, delete_models)
     print("\n".join(lines))
     sys.exit(1 if failed else 0)

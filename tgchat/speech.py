@@ -1,8 +1,8 @@
-"""Расшифровка голосовых локально через faster-whisper: без внешних API, звук не покидает компьютер.
+"""Local voice transcription with faster-whisper: no external APIs, audio never leaves the computer.
 
-Настройки — voice.json в папке конфига; включаются во вкладке «Голосовые» окна настройки.
-Модель скачивается с Hugging Face при первом использовании в общий кеш (~/.cache/huggingface),
-тот же, что у других программ на faster-whisper — повторно не качается.
+Settings live in voice.json in the config folder; enabled on the "Voice" tab of the setup window.
+The model is downloaded from Hugging Face on first use into the shared cache (~/.cache/huggingface),
+the same one other faster-whisper programs use — it is not downloaded twice.
 """
 
 import logging
@@ -16,22 +16,24 @@ from tgchat import config
 log = logging.getLogger(__name__)
 
 
-# Модель → (размер для подсказки в окне, описание).
+# Model → (size shown in the window, description).
 MODELS = {
-    "base": ("~150 МБ", "быстрая, ошибается чаще"),
-    "small": ("~460 МБ", "оптимум: хорошо понимает речь, голосовое — за несколько секунд"),
-    "medium": ("~1,5 ГБ", "точнее, в 2–3 раза медленнее"),
+    "base": ("~150 MB", "fast, more mistakes"),
+    "small": ("~460 MB", "the sweet spot: good accuracy, a voice message takes seconds"),
+    "medium": ("~1.5 GB", "more accurate, 2–3 times slower"),
 }
-LANGUAGES = {"ru": "русский", "kk": "казахский", "en": "английский", "": "определять сам"}
-DEFAULTS: dict[str, Any] = {"enabled": False, "model": "small", "language": "ru", "prompt": ""}
+LANGUAGES = {"": "detect automatically", "en": "English", "ru": "Russian", "kk": "Kazakh",
+             "de": "German", "fr": "French", "es": "Spanish", "uk": "Ukrainian", "tr": "Turkish"}
+DEFAULTS: dict[str, Any] = {"enabled": False, "model": "small", "language": "", "prompt": ""}
 
-# Образец текста для Whisper: с ним модель ставит знаки препинания. Слова пользователя дописываются.
-BASE_PROMPT = "Привет. Это голосовое сообщение из переписки в Telegram."
+# A sample sentence in the speech language helps Whisper with punctuation; the user's words are appended.
+BASE_PROMPTS = {"en": "Hi. This is a voice message from a Telegram chat.",
+                "ru": "Привет. Это голосовое сообщение из переписки в Telegram."}
 MAX_PROMPT_CHARS = 400
 
 
 class SpeechError(config.ConfigError):
-    """Ошибка расшифровки — текст уходит пользователю и Claude."""
+    """A transcription error — its text goes to the user and to Claude."""
 
 
 def load_settings() -> dict[str, Any]:
@@ -48,9 +50,9 @@ def save_settings(raw: dict[str, Any]) -> dict[str, Any]:
     model = str(raw.get("model", DEFAULTS["model"]))
     language = str(raw.get("language", DEFAULTS["language"]))
     if model not in MODELS:
-        raise SpeechError(f"Неизвестная модель «{model}». Есть: {', '.join(MODELS)}.")
+        raise SpeechError(f"Unknown model \"{model}\". Available: {', '.join(MODELS)}.")
     if language not in LANGUAGES:
-        raise SpeechError(f"Неизвестный язык «{language}».")
+        raise SpeechError(f"Unknown language \"{language}\".")
     settings = {"enabled": bool(raw.get("enabled")), "model": model, "language": language,
                 "prompt": " ".join(str(raw.get("prompt", "")).split())[:MAX_PROMPT_CHARS]}
     config.save_json(config.VOICE_SETTINGS_FILE, settings)
@@ -66,7 +68,7 @@ def _repo(model: str) -> str:
 
 
 def model_cached(model: str) -> bool:
-    """Скачана ли модель (есть в кеше Hugging Face)."""
+    """Whether the model is downloaded (present in the Hugging Face cache)."""
     try:
         from huggingface_hub import try_to_load_from_cache
     except ImportError:
@@ -76,20 +78,20 @@ def model_cached(model: str) -> bool:
 
 
 def is_transcribable(message: Any) -> bool:
-    """Голосовое, кружочек или аудиофайл."""
+    """A voice message, video message or audio file."""
     return bool(message.voice or message.video_note or message.audio)
 
 
 class Transcriber:
-    """Лениво загружает модель при первой расшифровке и держит её в памяти процесса."""
+    """Loads the model lazily on first transcription and keeps it in process memory."""
 
     def __init__(self, settings: Optional[dict[str, Any]] = None) -> None:
         self.settings = settings or load_settings()
         self._model = None
-        self._lock = threading.Lock()  # модель не потокобезопасна — по одному файлу
+        self._lock = threading.Lock()  # the model is not thread-safe — one file at a time
 
     def load(self) -> None:
-        """Загружает модель (при первом вызове — скачивает)."""
+        """Loads the model (downloads it on first call)."""
         with self._lock:
             self._load()
 
@@ -98,32 +100,33 @@ class Transcriber:
             try:
                 from faster_whisper import WhisperModel
             except ImportError as exc:
-                raise SpeechError("Не установлен faster-whisper — переустановите программу: ./install.sh") from exc
+                raise SpeechError("faster-whisper is not installed — reinstall the program: ./install.sh") from exc
             threads = max(1, (os.cpu_count() or 2) // 2)
-            log.info("Загружаю модель Whisper %s…", self.settings["model"])
+            log.info("Loading Whisper model %s…", self.settings["model"])
             try:
                 self._model = WhisperModel(self.settings["model"], device="cpu", compute_type="int8",
                                            cpu_threads=threads)
-            except Exception as exc:  # noqa: BLE001 — сеть, диск, Hugging Face
-                raise SpeechError(f"Не удалось загрузить модель Whisper «{self.settings['model']}»: "
+            except Exception as exc:  # noqa: BLE001 — network, disk, Hugging Face
+                raise SpeechError(f"Could not load Whisper model \"{self.settings['model']}\": "
                                   f"{type(exc).__name__}: {exc}") from exc
         return self._model
 
     def transcribe(self, path: Path) -> str:
-        """Текст из аудио или видео (берётся звуковая дорожка). Пустая строка — речи нет."""
-        prompt = BASE_PROMPT + (" " + self.settings["prompt"] if self.settings["prompt"] else "")
+        """Text from audio or video (its sound track). An empty string means no speech."""
+        prompt = " ".join(p for p in (BASE_PROMPTS.get(self.settings["language"], ""),
+                                     self.settings["prompt"]) if p) or None
         with self._lock:
             model = self._load()
             try:
                 segments, _ = model.transcribe(str(path), language=self.settings["language"] or None,
                                                beam_size=5, vad_filter=True, initial_prompt=prompt)
                 return " ".join(s.text.strip() for s in segments).strip()
-            except Exception as exc:  # noqa: BLE001 — битый файл, неизвестный формат
-                raise SpeechError(f"Не удалось расшифровать {path.name}: {type(exc).__name__}: {exc}") from exc
+            except Exception as exc:  # noqa: BLE001 — broken file, unknown format
+                raise SpeechError(f"Could not transcribe {path.name}: {type(exc).__name__}: {exc}") from exc
 
 
 class ModelDownload:
-    """Фоновая загрузка модели из окна настройки, чтобы первая расшифровка не ждала скачивания."""
+    """Background model download from the setup window, so the first transcription does not wait."""
 
     def __init__(self) -> None:
         self.state = ""      # "" | "running" | "done" | "error"
@@ -143,7 +146,7 @@ class ModelDownload:
             try:
                 Transcriber(settings).load()
                 self.state = "done"
-            except Exception as exc:  # noqa: BLE001 — показать в окне
+            except Exception as exc:  # noqa: BLE001 — shown in the window
                 self.state, self.error = "error", str(exc)
 
         self._thread = threading.Thread(target=job, name="whisper-download", daemon=True)
@@ -151,7 +154,7 @@ class ModelDownload:
 
 
 def info(download: Optional[ModelDownload] = None) -> dict[str, Any]:
-    """Состояние для окна настройки."""
+    """State for the setup window."""
     settings = load_settings()
     try:
         import faster_whisper  # noqa: F401

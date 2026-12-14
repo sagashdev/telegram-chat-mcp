@@ -1,88 +1,98 @@
-# Изменения
+# Changelog
 
-Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии —
-[семантическое версионирование](https://semver.org/lang/ru/): `МАЖОР.МИНОР.ПАТЧ`.
-Пока версия `0.x`, несовместимые изменения возможны в любой минорной версии — они отмечаются здесь.
+Format — [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions —
+[Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
+While the version is `0.x`, incompatible changes may come in any minor version — they are noted here.
 
-## [Не выпущено]
+## [Unreleased]
+
+## [0.4.0] — 2026-12-14
+
+### Changed
+
+- **The project is in English**: the setup window, messages, tool descriptions for Claude,
+  command help, scripts, README and this changelog.
+- Voice transcription: the default speech language is now auto-detect (it was Russian); more
+  languages to choose from; the punctuation hint for Whisper matches the chosen language.
 
 ## [0.3.1] — 2026-12-14
 
-### Исправлено
+### Fixed
 
-- Чат, добавленный на вкладке «Чаты», не появлялся на вкладке «Архив» до перезапуска окна: теперь
-  вкладка «Архив» обновляется после сохранения чатов и при каждом открытии.
+- A chat added on the Chats tab did not appear on the Archive tab until the window was reopened:
+  the Archive tab now refreshes after saving chats and every time it is opened.
 
-### Изменено
+### Changed
 
-- В README адрес репозитория вместо заглушки: установка `git clone https://github.com/sagashdev/telegram-chat-mcp.git`.
+- README uses the repository address instead of a placeholder:
+  `git clone https://github.com/sagashdev/telegram-chat-mcp.git`.
 
 ## [0.3.0] — 2026-12-14
 
-### Добавлено
+### Added
 
-- **Окно настройки как приложение**: отдельное окно без вкладок и адресной строки (Chrome, Chromium,
-  Edge или Brave в режиме приложения, свой профиль), «Telegram Chat MCP» в меню приложений со своей
-  иконкой в группе «Программирование» — ставит `install.sh` или первый запуск `tgchat-setup`; `--remove-shortcut` убирает
-  навсегда. `--browser` — по-старому, вкладкой.
-- **Удаление** из окна (вкладка «Аккаунт»), правой кнопкой по иконке в меню («Удалить Telegram
-  Chat MCP полностью») или `./uninstall.sh` / `tgchat-uninstall`: таймер архива, сервер и разрешения в
-  профилях Claude Code, выход из Telegram с удалением устройства, ключи, настройки, ярлык, вложения,
-  профиль окна, программа. Архив переписки и модель Whisper — по вопросу, по умолчанию остаются;
-  общие с другими моделями файлы кеша не удаляются.
-- Повторный запуск не создаёт вторую копию, а показывает окно уже работающей (например, во время
-  архивации).
+- **The setup window as an app**: a separate window without tabs or address bar (Chrome, Chromium,
+  Edge or Brave in app mode, with its own profile), "Telegram Chat MCP" in the application menu with
+  its own icon in the Development category — added by `install.sh` or the first `tgchat-setup` run;
+  `--remove-shortcut` removes it for good. `--browser` opens a tab as before.
+- **Uninstall** from the window (Account tab), by right-clicking the menu icon ("Uninstall Telegram
+  Chat MCP completely") or with `./uninstall.sh` / `tgchat-uninstall`: the archive timer, the server
+  and permissions in Claude Code profiles, logging out of Telegram and removing the device, keys,
+  settings, the shortcut, attachments, the window profile, the program. The chat archive and the
+  Whisper model only if you say so, kept by default; cache files shared with other models are left alone.
+- Starting again does not create a second instance; it shows the window of the running one
+  (for example, during archiving).
 
-### Изменено
+### Changed
 
-- После закрытия окна программа завершается через ~3 минуты (было: 30 минут) и отпускает сессию
-  Telegram для MCP; во время архивации и загрузки модели продолжает работать.
+- After the window closes, the program exits in ~3 minutes (was 30 minutes) and releases the
+  Telegram session for MCP; it keeps running while archiving or downloading the model.
 
 ## [0.2.0] — 2026-12-14
 
-### Добавлено
+### Added
 
-- **Расшифровка голосовых** (вкладка «Голосовые»): голосовые, кружочки и аудио переводятся в текст
-  локально через faster-whisper. `chat_media` отдаёт Claude расшифровку; архив хранит её в поле
-  `transcript`, поиск ищет и по ней; голосовые, сохранённые раньше, расшифровываются при следующей
-  архивации. Модель на выбор (`base` / `small` / `medium`), язык, слова-подсказки.
-- Полоска прогресса архивации: текущий чат («чат 1 из 3»), «1 450 из ~6 209 сообщений · 23%»,
-  число скачанных файлов и мегабайт; если число сообщений неизвестно — бегущая полоска.
+- **Voice transcription** (Voice tab): voice messages, video messages and audio are turned into text
+  locally with faster-whisper. `chat_media` gives Claude the transcript; the archive stores it in a
+  `transcript` field and search covers it; voice messages saved earlier are transcribed on the next
+  archive run. Choice of model (`base` / `small` / `medium`), language, hint words.
+- Archiving progress bar: the current chat ("chat 1 of 3"), "1,450 of ~6,209 messages · 23%", the
+  number of downloaded files and megabytes; an indeterminate bar when the message count is unknown.
 
-### Исправлено
+### Fixed
 
-- При запуске `tgchat-setup` на 1–2 секунды мелькал пустой мастер настройки, пока программа
-  проверяла вход в Telegram; теперь в это время показывается «Загрузка…».
-- Ссылка без построенного Telegram превью больше не принимается за вложение (раньше в архиве
-  появлялась ссылка на несуществующий файл, а архивация могла остановиться).
-- Прерванная архивация (обрыв связи, остановка) больше не теряет работу: архив сохраняется
-  по ходу (каждые 300 сообщений или минуту) и при ошибке, следующий запуск продолжает.
-- Вложение сначала качается во временный файл `.part` — оборванная загрузка не оставляет битый файл.
+- On `tgchat-setup` start an empty setup wizard flashed for 1–2 seconds while the program checked
+  the Telegram login; it now shows "Loading…" meanwhile.
+- A link without a preview built by Telegram is no longer taken for an attachment (the archive used
+  to get a link to a nonexistent file, and archiving could stop).
+- An interrupted archive run (lost connection, stop) no longer loses work: the archive is saved
+  along the way (every 300 messages or every minute) and on error; the next run continues.
+- An attachment is downloaded to a temporary `.part` file first — a broken download leaves no broken file.
 
 ## [0.1.0] — 2026-12-14
 
-Первый выпуск.
+First release.
 
-### Добавлено
+### Added
 
-- **MCP-сервер** для Claude Code: `chat_list`, `chat_read`, `chat_new`, `chat_media`, `chat_search`,
-  `chat_send` — только разрешённые чаты; удаления, редактирования, пересылки и списка всех
-  диалогов нет.
-- **Окно настройки** `tgchat-setup` (127.0.0.1, токен доступа): ключи, вход, выбор чатов,
-  подключение к профилям Claude Code кнопкой, разрешения Claude; после настройки — вкладки
-  «Чаты», «Разрешения», «Архив», «Подключение», «Аккаунт».
-- **Разрешения**: чтение «без вопроса» одной кнопкой; отправка без подтверждения — отдельным
-  переключателем после предупреждения о рисках.
-- **Архив переписки** `tgchat-archive`: формат экспорта Telegram Desktop, дополняется новыми
-  сообщениями, вложения по чату (текст / текст + фото / всё) с пределом размера, срок хранения,
-  расписание через systemd-таймер пользователя.
-- **Поиск по архиву** `tgchat-search` и инструмент `chat_search`: регулярки, период, любой экспорт
-  Telegram Desktop через `--file`.
-- **Установщик** `install.sh`: uv, программа, PATH, окно настройки — одной командой.
-- Пути по стандарту XDG, папка архива по умолчанию — «Документы» пользователя.
-- `--version` у всех команд, версия в окне настройки.
+- **MCP server** for Claude Code: `chat_list`, `chat_read`, `chat_new`, `chat_media`, `chat_search`,
+  `chat_send` — allowed chats only; no deleting, editing, forwarding or listing all dialogs.
+- **Setup window** `tgchat-setup` (127.0.0.1, access token): keys, login, choosing chats, connecting
+  Claude Code profiles with a button, Claude permissions; after setup — the Chats, Permissions,
+  Archive, Connection and Account tabs.
+- **Permissions**: reading "without asking" with one button; sending without confirmation — a
+  separate switch, after a warning about the risks.
+- **Chat archive** `tgchat-archive`: Telegram Desktop export format, appended with new messages,
+  attachments per chat (text / text + photos / everything) with a size limit, retention, a schedule
+  via a systemd user timer.
+- **Archive search** `tgchat-search` and the `chat_search` tool: regex, period, any Telegram Desktop
+  export via `--file`.
+- **Installer** `install.sh`: uv, the program, PATH, the setup window — one command.
+- XDG paths; the default archive folder is the user's Documents.
+- `--version` on every command, the version in the setup window.
 
-[Не выпущено]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.1.0...v0.2.0
