@@ -46,7 +46,7 @@ MAX_LIMIT = 200
 async def _connected() -> AsyncIterator[TelegramClient]:
     """A connection for the duration of one call.
 
-    The session is held only while a tool runs, so several Claude sessions and tgchat-login
+    The session is held only while a tool runs, so several Claude sessions, the archive and the setup window
     take turns using it instead of failing with "session already in use".
     """
     global _me_id

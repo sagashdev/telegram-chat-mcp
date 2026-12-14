@@ -92,9 +92,6 @@ keeps the archive and the model.
 |---|---|
 | `tgchat-setup` | setup window (already open — shows it); `--browser` — in a browser tab; `--install-shortcut` / `--remove-shortcut` — menu shortcut |
 | `tgchat-archive [alias…]` | update the archive now (the timer runs this too) |
-| `tgchat-search "regex" [--chat alias] [--from … --to …] [--full]` | search the archive |
-| `tgchat-search "…" --file path/result.json` | search any Telegram Desktop export |
-| `tgchat-login` | log in and manage chats without a browser (`--find`, `--add`, `--remove`, `--logout`) |
 | `tgchat-mcp` | the MCP server itself (Claude Code starts it) |
 | `tgchat-uninstall` | remove everything except the program itself (`uninstall.sh` removes that) |
 
@@ -133,8 +130,8 @@ with Whisper ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)). Audi
 - The model is downloaded once per computer (per user) into the shared cache `~/.cache/huggingface`;
   every faster-whisper program uses it from there — if another one already downloaded it, it is not downloaded again.
 - `chat_media` on a voice message returns text to Claude; the transcript is cached next to the file.
-- In the archive the transcript is saved in a `transcript` field next to the message, and `tgchat-search`
-  and `chat_search` search it too. Voice messages saved before you turned it on are transcribed on the next archive run.
+- In the archive the transcript is saved in a `transcript` field next to the message, and `chat_search`
+  searches it too. Voice messages saved before you turned it on are transcribed on the next archive run.
 - Whisper gets rare words wrong — the transcript is marked as machine-made.
 
 ## Security

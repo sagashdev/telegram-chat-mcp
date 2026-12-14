@@ -120,7 +120,7 @@ def has_credentials() -> bool:
 def load_chats() -> dict[str, int]:
     """Allowed chats: alias → ID. The server knows no other chats."""
     if not CHATS_FILE.exists():
-        raise ConfigError(f"No file {CHATS_FILE}: add a chat in the setup window (tgchat-setup) or with tgchat-login --add.")
+        raise ConfigError(f"No file {CHATS_FILE}: add a chat in the setup window (tgchat-setup).")
     data = json.loads(CHATS_FILE.read_text(encoding="utf-8"))
     chats = {str(k): int(v) for k, v in data.get("chats", {}).items()}
     if not chats:

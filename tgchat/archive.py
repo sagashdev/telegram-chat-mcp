@@ -4,7 +4,7 @@
   tgchat-archive <alias>  — only this chat
 
 The format is the Telegram Desktop export (result.json + photos/, files/, voice_messages/,
-video_files/), so tgchat-search and the chat_search tool can read it.
+video_files/), so the chat_search tool can read it.
 
 Where things live (paths — see config.py, XDG standard):
   <config>/archive.json        — settings (folder, schedule, retention, chats)

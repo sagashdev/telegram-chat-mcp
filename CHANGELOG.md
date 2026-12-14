@@ -6,6 +6,13 @@ While the version is `0.x`, incompatible changes may come in any minor version �
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-14
+
+### Removed
+
+- The `tgchat-search` and `tgchat-login` commands. Claude searches the archive with the `chat_search`
+  tool (same code), and logging in and choosing chats is done in the setup window.
+
 ## [0.4.0] — 2026-12-14
 
 ### Changed
@@ -91,7 +98,8 @@ First release.
 - XDG paths; the default archive folder is the user's Documents.
 - `--version` on every command, the version in the setup window.
 
-[Unreleased]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.2.0...v0.3.0

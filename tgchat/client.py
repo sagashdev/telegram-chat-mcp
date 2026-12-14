@@ -40,8 +40,8 @@ def acquire_session_lock() -> None:
             if time.monotonic() >= deadline:
                 handle.close()
                 raise config.ConfigError(
-                    "The Telegram session is busy with another process (another Claude session or "
-                    "tgchat-login). Try again later.") from exc
+                    "The Telegram session is busy with another process (another Claude session, "
+                    "the archive or the setup window). Try again later.") from exc
             time.sleep(0.3)
     _lock_handle = handle
 

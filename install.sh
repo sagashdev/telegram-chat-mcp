@@ -48,7 +48,7 @@ ok "uv $(uv --version | awk '{print $2}')"
 say "Installing telegram-chat-mcp…"
 uv tool install --reinstall --quiet "$PROJECT_DIR"
 BIN_DIR="$(uv tool dir --bin)"
-ok "Commands installed in $BIN_DIR: tgchat-setup, tgchat-archive, tgchat-search, tgchat-login, tgchat-mcp"
+ok "Commands installed in $BIN_DIR: tgchat-setup, tgchat-archive, tgchat-mcp, tgchat-uninstall"
 
 # 3. PATH
 case ":$PATH:" in
