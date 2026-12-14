@@ -7,7 +7,7 @@ The format is the Telegram Desktop export (result.json + photos/, files/, voice_
 video_files/), so the chat_search tool can read it.
 
 Where things live (paths — see config.py, XDG standard):
-  <config>/archive.json        — settings (folder, schedule, retention, chats)
+  <config>/archive.json        — settings (folder, schedule, chats)
   <config>/archive-state.json  — result of the last run
   <archive folder>/<alias>/    — result.json and attachments; default folder is Documents/telegram-archive
   <state>/archive.log          — log of scheduled runs
@@ -65,7 +65,6 @@ def load_settings() -> dict[str, Any]:
             "days": [d for d in data.get("schedule", {}).get("days", list(DAYS)) if d in DAYS],
             "times": data.get("schedule", {}).get("times", ["21:00"]),
         },
-        "retentionDays": int(data.get("retentionDays", 0)),
         "chats": {alias: {**DEFAULT_CHAT, **stored.get(alias, {})} for alias in allowed},
     }
 
@@ -81,9 +80,6 @@ def save_settings(new: dict[str, Any]) -> dict[str, Any]:
     enabled = bool(schedule.get("enabled", False))
     if enabled and (not days or not times):
         raise config.ConfigError("For a schedule, pick at least one day and one time.")
-    retention = int(new.get("retentionDays", 0))
-    if retention < 0:
-        raise config.ConfigError("Retention cannot be negative.")
     allowed = config.load_chats()
     chats: dict[str, Any] = {}
     for alias, item in (new.get("chats") or {}).items():
@@ -95,7 +91,7 @@ def save_settings(new: dict[str, Any]) -> dict[str, Any]:
         chats[alias] = {"enabled": bool(item.get("enabled", True)), "media": media,
                         "maxFileMb": max(1, min(int(item.get("maxFileMb", 20)), 2000))}
     data = {"dir": directory, "schedule": {"enabled": enabled, "days": days, "times": times},
-            "retentionDays": retention, "chats": chats}
+            "chats": chats}
     config.save_json(config.ARCHIVE_SETTINGS_FILE, data)
     install_timer(data)
     return load_settings()
@@ -228,25 +224,6 @@ async def _to_record(message: Message, chat_dir: Path, chat_cfg: dict[str, Any],
     return record, downloaded
 
 
-def _apply_retention(messages: list[dict[str, Any]], chat_dir: Path, days: int) -> int:
-    """Deletes messages older than the retention period and their files. Returns how many."""
-    if days <= 0:
-        return 0
-    border = time.time() - days * 86400
-    keep, removed = [], 0
-    for record in messages:
-        if int(record.get("date_unixtime", "0")) < border:
-            removed += 1
-            for key in ("photo", "file"):
-                path = record.get(key, "")
-                if path and not path.startswith("("):
-                    (chat_dir / path).unlink(missing_ok=True)
-        else:
-            keep.append(record)
-    messages[:] = keep
-    return removed
-
-
 def _save(result_file: Path, header: dict[str, Any], messages: list[dict[str, Any]]) -> None:
     """Writes result.json atomically."""
     tmp = result_file.with_suffix(".tmp")
@@ -353,10 +330,9 @@ async def archive_chat(client: TelegramClient, alias: str, chat_id: int, setting
         # Lost connection, error, stop — save everything received so far.
         if since_save:
             _save(result_file, header, messages)
-    removed = _apply_retention(messages, chat_dir, settings["retentionDays"])
     _save(result_file, header, messages)
     progress({**state, "stage": "chat-done"})
-    return {"added": added, "removed": removed, "total": len(messages),
+    return {"added": added, "total": len(messages),
             "files": state["files"], "bytes": state["bytes"], "transcribed": state["voices"]}
 
 
@@ -493,8 +469,7 @@ async def _main_async(only: list[str], to_file: bool) -> int:
             _log(f"{alias}: ERROR {item['error']}", to_file)
         else:
             voices = f", voice messages transcribed {item['transcribed']}" if item.get("transcribed") else ""
-            _log(f"{alias}: +{item['added']}, removed by retention {item['removed']}, "
-                 f"total {item['total']}{voices}", to_file)
+            _log(f"{alias}: +{item['added']}, total {item['total']}{voices}", to_file)
     if not report["chats"]:
         _log("no chats with archiving enabled", to_file)
     return 1 if failed else 0

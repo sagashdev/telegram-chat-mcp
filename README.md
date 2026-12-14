@@ -118,7 +118,7 @@ In the config folder: `credentials.env` (keys), `telegram.session` (**the key to
 - Per chat: archiving on or off; attachments — text only / text + photos / everything; a file size limit.
 - **Schedule** — days of the week and times; a systemd user timer `tgchat-archive.timer`
   (a run missed because the computer was off happens at the next start).
-- **Retention** — messages older than the period, and their files, are removed on the next run; by default everything is kept.
+- Nothing is ever deleted from the archive by the program.
 
 ## Voice messages
 

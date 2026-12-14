@@ -6,6 +6,13 @@ While the version is `0.x`, incompatible changes may come in any minor version �
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-14
+
+### Removed
+
+- The "Keep messages" (retention) setting on the Archive tab: the program never deletes anything
+  from the archive now. A retention value saved earlier is ignored.
+
 ## [0.5.0] — 2026-12-14
 
 ### Removed
@@ -98,7 +105,8 @@ First release.
 - XDG paths; the default archive folder is the user's Documents.
 - `--version` on every command, the version in the setup window.
 
-[Unreleased]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.0...v0.3.1

@@ -1,6 +1,6 @@
 [project]
 name = "telegram-chat-mcp"
-version = "0.5.0"
+version = "0.6.0"
 description = "MCP server for Claude Code: read, search and send messages in allowed Telegram chats under your own account"
 requires-python = ">=3.11"
 # Versions are pinned: update deliberately, after reviewing changes — the code holds the key to an account.

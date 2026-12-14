@@ -208,12 +208,6 @@
       <p class="hint">If the computer was off at that time, the archive updates the next time it starts.</p>
     </div>
 
-    <label for="arch-ret">Keep messages</label>
-    <select id="arch-ret" style="padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit">
-      <option value="0">forever</option><option value="90">3 months</option><option value="180">6 months</option>
-      <option value="365">1 year</option><option value="730">2 years</option><option value="1825">5 years</option>
-    </select>
-    <p class="hint">Messages older than this, and their files, are removed from the archive on the next run.</p>
 
     <div class="row">
       <button onclick="saveArchive()">Save</button>
@@ -577,11 +571,6 @@
       $('arch-dir').value = st.dir;
       $('arch-on').checked = st.schedule.enabled;
       $('arch-times').value = st.schedule.times.join(', ');
-      $('arch-ret').value = String(st.retentionDays);
-      if (![...$('arch-ret').options].some(o => o.value === String(st.retentionDays))) {
-        $('arch-ret').add(new Option(st.retentionDays + ' days', String(st.retentionDays)));
-        $('arch-ret').value = String(st.retentionDays);
-      }
       $('arch-days').innerHTML = Object.entries(DAY_NAMES).map(([k, v]) =>
         `<label class="switch" style="color:var(--text)"><input type="checkbox" data-day="${k}"
           ${st.schedule.days.includes(k) ? 'checked' : ''}> ${v}</label>`).join('');
@@ -613,7 +602,7 @@
       for (const [alias, item] of Object.entries(r.chats || {})) {
         lines.push('&nbsp;&nbsp;' + esc(alias) + ': ' + (item.error
           ? '<span class="err">error — ' + esc(item.error) + '</span>'
-          : `+${item.added} new, ${item.total} total` + (item.removed ? `, ${item.removed} removed by retention` : '')
+          : `+${item.added} new, ${item.total} total` 
             + (item.transcribed ? `, ${item.transcribed} voice messages transcribed` : '')));
       }
     }
@@ -664,7 +653,7 @@
                   media: document.querySelector(`[data-media="${a}"]`).value,
                   maxFileMb: Number(document.querySelector(`[data-max="${a}"]`).value) || 20};
     });
-    return {dir: $('arch-dir').value, retentionDays: Number($('arch-ret').value), chats,
+    return {dir: $('arch-dir').value, chats,
             schedule: {enabled: $('arch-on').checked,
                        days: [...document.querySelectorAll('[data-day]')].filter(c => c.checked).map(c => c.dataset.day),
                        times: $('arch-times').value.split(',').map(t => t.trim()).filter(Boolean)}};
