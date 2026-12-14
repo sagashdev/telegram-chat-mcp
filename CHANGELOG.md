@@ -6,6 +6,17 @@
 
 ## [Не выпущено]
 
+## [0.3.1] — 2026-12-14
+
+### Исправлено
+
+- Чат, добавленный на вкладке «Чаты», не появлялся на вкладке «Архив» до перезапуска окна: теперь
+  вкладка «Архив» обновляется после сохранения чатов и при каждом открытии.
+
+### Изменено
+
+- В README адрес репозитория вместо заглушки: установка `git clone https://github.com/sagashdev/telegram-chat-mcp.git`.
+
 ## [0.3.0] — 2026-12-14
 
 ### Добавлено
@@ -71,7 +82,8 @@
 - Пути по стандарту XDG, папка архива по умолчанию — «Документы» пользователя.
 - `--version` у всех команд, версия в окне настройки.
 
-[Не выпущено]: https://github.com/OWNER/telegram-chat-mcp/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/OWNER/telegram-chat-mcp/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/OWNER/telegram-chat-mcp/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/OWNER/telegram-chat-mcp/releases/tag/v0.1.0
+[Не выпущено]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.3.0...v0.3.1
+[0.3.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/sagashdev/telegram-chat-mcp/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/sagashdev/telegram-chat-mcp/releases/tag/v0.1.0

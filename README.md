@@ -15,7 +15,7 @@ Python ставить не нужно — установщик всё поста
 ## Установка
 
 ```bash
-git clone https://github.com/<владелец>/telegram-chat-mcp.git
+git clone https://github.com/sagashdev/telegram-chat-mcp.git
 cd telegram-chat-mcp
 ./install.sh
 ```

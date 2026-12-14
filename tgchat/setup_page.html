@@ -464,6 +464,8 @@
         chats[alias] = Number(id);
       }
       await api('chats', {chats}); show('s3-saved', true); done('s3', Object.keys(chats).length > 0);
+      // Список чатов архива строится из разрешённых — после изменения перерисовать вкладку «Архив».
+      renderArchive(await api('archive/status'));
     } catch (e) { setErr('s3-err', e); } }); }
 
   function renderProfiles(list) {
@@ -497,6 +499,7 @@
 
   function openTab(name) {
     sessionStorage.setItem('tgchat-tab', name);
+    if (name === 'archive') api('archive/status').then(renderArchive).catch(e => setErr('s6-err', e));
     for (const ids of Object.values(TABS)) ids.forEach(id => show(id, false));
     TABS[name].forEach(id => show(id, true));
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
