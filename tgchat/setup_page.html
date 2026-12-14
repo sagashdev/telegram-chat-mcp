@@ -55,6 +55,14 @@
                     padding: 8px 14px; border-bottom: 2px solid transparent; }
   nav.tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   body.settings .num { display: none; }
+  /* Пока не пришло состояние (/api/status ходит в Telegram, 1–2 с) — только «Загрузка…»,
+     иначе на миг мелькает пустой мастер, а потом страница перестраивается во вкладки. */
+  body.loading main > *:not(#loading):not(h1) { display: none !important; }
+  #loading { display: none; color: var(--muted); margin-top: 24px; }
+  body.loading #loading { display: flex; align-items: center; gap: 10px; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .perm { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;
           padding: 8px 10px; border-bottom: 1px solid var(--line); }
   .perm:last-child { border-bottom: 0; }
@@ -70,12 +78,23 @@
   .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   .modal .actions button { margin: 0; }
   button.danger { background: var(--err); }
+  .progress { margin-top: 12px; }
+  .progress .bar { height: 10px; border-radius: 6px; background: var(--line); overflow: hidden; position: relative; }
+  .progress .fill { height: 100%; background: var(--accent); border-radius: 6px; transition: width .4s ease; }
+  .progress .bar.indeterminate .fill { width: 30% !important; position: absolute;
+    animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { from { left: -30%; } to { left: 100%; } }
+  .progress .line { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .progress .title { font-size: 14px; margin-bottom: 6px; }
+  .select { padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--text); font: inherit; }
   footer { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 40px; }
 </style>
 </head>
-<body>
+<body class="loading">
 <main>
   <h1>telegram-chat-mcp</h1>
+  <div id="loading"><span class="spinner"></span> Загрузка — проверяю вход в Telegram…</div>
   <p class="sub" id="subtitle">Настройка доступа Claude к выбранным чатам Telegram. Всё хранится только на этом компьютере.</p>
   <div id="send-banner" class="warn hidden" style="border-left-color:var(--err);color:var(--err);margin:0 0 14px">
     ⚠ Отправка сообщений без подтверждения включена — вкладка «Разрешения», переключатель <code>chat_send</code>.</div>
@@ -83,6 +102,7 @@
     <button data-tab="chats" onclick="openTab('chats')">Чаты</button>
     <button data-tab="perms" onclick="openTab('perms')">Разрешения</button>
     <button data-tab="archive" onclick="openTab('archive')">Архив</button>
+    <button data-tab="voice" onclick="openTab('voice')">Голосовые</button>
     <button data-tab="connect" onclick="openTab('connect')">Подключение</button>
     <button data-tab="account" onclick="openTab('account')">Аккаунт</button>
   </nav>
@@ -198,7 +218,40 @@
       <span id="arch-saved" class="ok hidden">✓ Сохранено</span>
     </div>
     <div class="err" id="s6-err"></div>
+    <div class="progress hidden" id="arch-progress">
+      <div class="title" id="arch-p-title"></div>
+      <div class="bar" id="arch-p-bar"><div class="fill" id="arch-p-fill" style="width:0"></div></div>
+      <div class="line"><span id="arch-p-left"></span><span id="arch-p-right"></span></div>
+      <p class="hint">Вкладку можно закрыть — архивация идёт в программе. Не закрывайте терминал с tgchat-setup.</p>
+    </div>
     <div class="warn" id="arch-status" style="margin-top:12px"></div>
+  </section>
+
+  <section id="s7" class="locked">
+    <h2><span class="num">7</span> Голосовые сообщения <span class="kind" style="font-weight:400">— необязательно</span></h2>
+    <p class="hint">Claude не слышит звук — голосовые, кружочки и аудио переводятся в текст. Расшифровка
+      локальная (Whisper): звук не покидает компьютер, интернет нужен только чтобы один раз скачать модель.</p>
+    <label><input type="checkbox" id="voice-on"> Расшифровывать голосовые</label>
+    <p class="hint">Claude получает текст, когда открывает голосовое; в архив расшифровка пишется рядом с
+      сообщением, и по ней работает поиск. Уже сохранённые голосовые расшифруются при следующей архивации.</p>
+    <label for="voice-model">Модель</label>
+    <select id="voice-model" class="select"></select>
+    <p class="hint" id="voice-model-hint"></p>
+    <label for="voice-lang">Язык речи</label>
+    <select id="voice-lang" class="select"></select>
+    <label for="voice-prompt">Слова, которые часто звучат <span class="kind">(необязательно)</span></label>
+    <input id="voice-prompt" type="text" placeholder="названия, имена, термины — через запятую">
+    <p class="hint">Помогают модели правильно писать редкие слова и сокращения.</p>
+    <div class="row">
+      <button onclick="saveVoice()">Сохранить</button>
+      <span id="voice-saved" class="ok hidden">✓ Сохранено</span>
+    </div>
+    <div class="err" id="s7-err"></div>
+    <div class="progress hidden" id="voice-progress">
+      <div class="title">⏳ Скачиваю модель — один раз, потом работает без интернета</div>
+      <div class="bar indeterminate"><div class="fill"></div></div>
+    </div>
+    <div class="warn" id="voice-status" style="margin-top:12px"></div>
   </section>
 
   <footer>
@@ -261,6 +314,8 @@
     lock('s5', !s.authorized);
     lock('s6', !s.authorized || !Object.keys(s.chats).length);
     renderArchive(s.archive);
+    lock('s7', !s.authorized);
+    renderVoice(s.voice);
     renderPerms(s.permissions);
     const complete = s.credentials && s.authorized && Object.keys(s.chats).length > 0
                      && s.claudeProfiles.some(p => p.connected);
@@ -381,7 +436,7 @@
       renderProfiles((await api('status')).claudeProfiles);
     } catch (e) { setErr('s4-err', e); } }); }
 
-  const TABS = {chats: ['s3'], perms: ['s5'], archive: ['s6'], connect: ['s4'], account: ['s1', 's2']};
+  const TABS = {chats: ['s3'], perms: ['s5'], archive: ['s6'], voice: ['s7'], connect: ['s4'], account: ['s1', 's2']};
 
   function enterSettings() {
     document.body.classList.add('settings');
@@ -401,7 +456,7 @@
     chat_list: ['chat_list', 'список разрешённых чатов'],
     chat_read: ['chat_read', 'читать сообщения за период, искать по тексту'],
     chat_new: ['chat_new', 'читать новые сообщения и отмечать прочитанными'],
-    chat_media: ['chat_media', 'скачивать фото и файлы из сообщений'],
+    chat_media: ['chat_media', 'скачивать фото и файлы, расшифровывать голосовые'],
     chat_search: ['chat_search', 'искать по локальному архиву переписки'],
   };
 
@@ -491,9 +546,10 @@
     show('arch-sched', $('arch-on').checked);
     $('arch-on').onchange = () => show('arch-sched', $('arch-on').checked);
 
+    renderProgress(a);
     const lines = [];
-    if (a.running) lines.push('⏳ Идёт архивация: ' + esc(a.progress));
-    else if (a.progress && a.progress.startsWith('ошибка')) lines.push('<span class="err">' + esc(a.progress) + '</span>');
+    if (!a.running && a.progress && a.progress.stage === 'error')
+      lines.push('<span class="err">Ошибка архивации: ' + esc(a.progress.message) + '</span>');
     if (a.timer.available) lines.push(a.timer.active
       ? 'Расписание включено, следующий запуск: <b>' + esc(a.timer.next || '—') + '</b>'
       : 'Расписание выключено — архив обновляется только кнопкой.');
@@ -503,14 +559,43 @@
       for (const [alias, item] of Object.entries(r.chats || {})) {
         lines.push('&nbsp;&nbsp;' + esc(alias) + ': ' + (item.error
           ? '<span class="err">ошибка — ' + esc(item.error) + '</span>'
-          : `+${item.added} новых, всего ${item.total}` + (item.removed ? `, удалено по сроку ${item.removed}` : '')));
+          : `+${item.added} новых, всего ${item.total}` + (item.removed ? `, удалено по сроку ${item.removed}` : '')
+            + (item.transcribed ? `, расшифровано голосовых ${item.transcribed}` : '')));
       }
     }
     $('arch-status').innerHTML = lines.join('<br>') || 'Архив ещё не создавался.';
     $('arch-run').disabled = a.running;
     done('s6', !!(r && r.finishedAt) || a.timer.active);
-    if (a.running && !archivePoll) archivePoll = setInterval(pollArchive, 2000);
+    if (a.running && !archivePoll) archivePoll = setInterval(pollArchive, 1000);
     if (!a.running && archivePoll) { clearInterval(archivePoll); archivePoll = null; }
+  }
+
+  function fmtBytes(n) {
+    if (n < 1024 * 1024) return Math.round(n / 1024) + ' КБ';
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1).replace('.0', '') + ' МБ';
+    return (n / 1024 / 1024 / 1024).toFixed(2) + ' ГБ';
+  }
+  const num = n => Number(n).toLocaleString('ru-RU');
+
+  function renderProgress(a) {
+    show('arch-progress', a.running);
+    if (!a.running) return;
+    const p = a.progress || {};
+    const chatPart = p.chat ? `«${esc(p.chat)}»` + (p.count > 1 ? ` — чат ${p.index} из ${p.count}` : '') : 'подготовка…';
+    $('arch-p-title').innerHTML = '⏳ Архивация: ' + chatPart;
+    const known = p.expected !== null && p.expected !== undefined && p.expected > 0;
+    $('arch-p-bar').classList.toggle('indeterminate', !known);
+    const pct = known ? Math.min(100, Math.floor(p.processed * 100 / p.expected)) : 0;
+    $('arch-p-fill').style.width = known ? pct + '%' : '';
+    const unit = p.stage === 'voice' ? 'голосовых расшифровано' : 'сообщений';
+    if (p.stage === 'voice') $('arch-p-title').innerHTML += ' — расшифровка сохранённых раньше голосовых';
+    $('arch-p-left').textContent = known
+      ? `${num(p.processed)} из ${p.stage === 'voice' ? '' : '~'}${num(p.expected)} ${unit} · ${pct}%`
+      : (p.processed ? `${num(p.processed)} ${unit}` : 'получаю список сообщений…');
+    const right = [];
+    if (p.files) right.push(`${num(p.files)} файлов · ${fmtBytes(p.bytes)}`);
+    if (p.voices) right.push(`🎤 ${num(p.voices)}`);
+    $('arch-p-right').textContent = right.join(' · ');
   }
 
   async function pollArchive() {
@@ -543,6 +628,49 @@
       renderArchive(await api('archive/run', {}));
     } catch (e) { setErr('s6-err', e); } }); }
 
+  let voicePoll = null;
+  function renderVoice(v) {
+    const st = v.settings;
+    if (!$('s7').contains(document.activeElement)) {
+      $('voice-on').checked = st.enabled;
+      $('voice-model').innerHTML = Object.entries(v.models).map(([m, i]) =>
+        `<option value="${m}">${m} — ${esc(i.size)}${v.cached[m] ? ', скачана' : ''}</option>`).join('');
+      $('voice-model').value = st.model;
+      $('voice-lang').innerHTML = Object.entries(v.languages).map(([k, name]) =>
+        `<option value="${k}">${esc(name)}</option>`).join('');
+      $('voice-lang').value = st.language;
+      $('voice-prompt').value = st.prompt;
+    }
+    const m = $('voice-model').value;
+    $('voice-model-hint').textContent = v.models[m] ? v.models[m].about : '';
+    const d = v.download || {};
+    const downloading = d.state === 'running';
+    show('voice-progress', downloading);
+    let status;
+    if (!v.installed) status = '<span class="err">Не установлен faster-whisper — переустановите программу: ./install.sh</span>';
+    else if (d.state === 'error') status = '<span class="err">' + esc(d.error) + '</span>';
+    else if (!st.enabled) status = 'Расшифровка выключена.';
+    else if (downloading) status = '';
+    else if (v.cached[st.model]) status = '✓ Включено, модель <b>' + esc(st.model) + '</b> скачана — работает без интернета.';
+    else status = 'Включено. Модель <b>' + esc(st.model) + '</b> скачается при сохранении.';
+    $('voice-status').innerHTML = status;
+    show('voice-status', !!status);
+    done('s7', st.enabled && v.cached[st.model]);
+    if (downloading && !voicePoll) voicePoll = setInterval(async () => {
+      try { renderVoice(await api('voice/status')); } catch (e) { setErr('s7-err', e); } }, 1500);
+    if (!downloading && voicePoll) { clearInterval(voicePoll); voicePoll = null; }
+  }
+  document.addEventListener('change', e => { if (e.target.id === 'voice-model')
+    api('voice/status').then(renderVoice).catch(() => {}); });
+
+  function saveVoice() { busy(null, async () => {
+    try { setErr('s7-err'); show('voice-saved', false);
+      document.activeElement && document.activeElement.blur();
+      renderVoice(await api('voice/save', {settings: {enabled: $('voice-on').checked,
+        model: $('voice-model').value, language: $('voice-lang').value, prompt: $('voice-prompt').value}}));
+      show('voice-saved', true);
+    } catch (e) { setErr('s7-err', e); } }); }
+
   function copyCmd() { navigator.clipboard.writeText($('cmd').textContent).then(() => show('copied', true)); }
 
   function finish() { busy(null, async () => { await api('finish');
@@ -550,10 +678,12 @@
       'Снова открыть — командой <code>tgchat-setup</code>.</p>'; }); }
 
   if (!TOKEN) {
+    document.body.classList.remove('loading');
     document.querySelector('main').innerHTML = '<h1>Нужна ссылка из терминала</h1><p class="sub">' +
       'Откройте адрес с <code>?t=…</code>, который напечатала команда <code>tgchat-setup</code>.</p>';
   } else {
-    refresh().catch(e => setErr('s1-err', e));
+    refresh().catch(e => setErr('s1-err', e))
+      .finally(() => document.body.classList.remove('loading'));
   }
 </script>
 </body>

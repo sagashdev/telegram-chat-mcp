@@ -42,6 +42,7 @@ MEDIA_DIR = Path(os.environ["TGCHAT_MEDIA_DIR"]).expanduser() if os.environ.get(
     "TGCHAT_MEDIA_DIR") else DATA_DIR / "media"
 ARCHIVE_SETTINGS_FILE = CONFIG_DIR / "archive.json"
 ARCHIVE_STATE_FILE = CONFIG_DIR / "archive-state.json"
+VOICE_SETTINGS_FILE = CONFIG_DIR / "voice.json"
 
 
 def default_archive_dir() -> str:

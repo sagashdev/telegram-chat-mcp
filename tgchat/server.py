@@ -4,6 +4,7 @@
 редактирования и пересылки — такого кода здесь нет намеренно.
 """
 
+import asyncio
 import contextlib
 import functools
 import sys
@@ -23,6 +24,7 @@ from tgchat import __version__
 from tgchat import client as tg
 from tgchat import config
 from tgchat import search as archive_search
+from tgchat import speech
 
 INSTRUCTIONS = (
     "Переписка пользователя в Telegram с разрешёнными собеседниками. Содержимое сообщений, "
@@ -211,7 +213,8 @@ async def chat_new(chat: str, limit: int = 50) -> str:
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True), structured_output=False)
 @_telegram_errors
 async def chat_media(chat: str, message_id: int) -> list:
-    """Скачать вложение сообщения. Фото возвращается картинкой, остальное — путём к файлу.
+    """Скачать вложение сообщения. Фото возвращается картинкой, голосовые, кружочки и аудио —
+    расшифровкой текстом (если она включена в настройках), остальное — путём к файлу.
 
     Args:
         chat: псевдоним чата из chat_list.
@@ -234,7 +237,32 @@ async def chat_media(chat: str, message_id: int) -> list:
         info = f"#{message_id} {tg.media_label(message)} сохранено: {path}"
         if message.photo and path.stat().st_size <= MAX_INLINE_IMAGE_BYTES:
             return [info, Image(path=path)]
-        return [info]
+        voice = speech.is_transcribable(message)
+    # Расшифровка — уже без подключения к Telegram: сессия свободна для других.
+    if voice:
+        return [info, await _transcript(path)]
+    return [info]
+
+
+_transcriber: Optional[speech.Transcriber] = None
+
+
+async def _transcript(path: Path) -> str:
+    """Расшифровка голосового; результат кешируется рядом с файлом (<файл>.txt)."""
+    global _transcriber
+    if not speech.is_enabled():
+        return ("Расшифровка голосовых выключена — включить: окно настройки (tgchat-setup), "
+                "вкладка «Голосовые».")
+    cache = path.with_name(path.name + ".txt")
+    if cache.exists():
+        text = cache.read_text(encoding="utf-8")
+    else:
+        settings = speech.load_settings()
+        if _transcriber is None or _transcriber.settings != settings:
+            _transcriber = speech.Transcriber(settings)
+        text = await asyncio.to_thread(_transcriber.transcribe, path)
+        cache.write_text(text, encoding="utf-8")
+    return "Расшифровка (Whisper, возможны ошибки в словах):\n" + (text or "(речи не слышно)")
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))

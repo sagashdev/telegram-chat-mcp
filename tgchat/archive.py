@@ -16,10 +16,12 @@ video_files/), поэтому его читает поиск tgchat-search и и
 import argparse
 import asyncio
 import json
+import logging
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -30,12 +32,21 @@ from telethon.tl.custom.message import Message
 
 from tgchat import __version__
 from tgchat import client as tg
-from tgchat import config
+from tgchat import config, speech
+
+log = logging.getLogger(__name__)
 
 MEDIA_NONE, MEDIA_PHOTOS, MEDIA_ALL = "none", "photos", "all"
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 UNIT = "tgchat-archive"
 LOCK_WAIT_SECONDS = 120
+SAVE_EVERY_MESSAGES = 300     # промежуточное сохранение result.json — прерванный запуск не теряет работу
+SAVE_EVERY_SECONDS = 60
+PROGRESS_EVERY_SECONDS = 0.5
+
+# Прогресс: {"chat", "index", "count", "processed", "expected", "files", "bytes", "voices", "stage"};
+# stage: start → voice (расшифровка сохранённых раньше голосовых) → chat → chat-done.
+Progress = Callable[[dict[str, Any]], None]
 
 DEFAULT_CHAT = {"enabled": True, "media": MEDIA_PHOTOS, "maxFileMb": 20}
 
@@ -124,6 +135,8 @@ def _media_kind(message: Message) -> tuple[str, str]:
         return "voice_messages", "voice_message"
     if message.video_note:
         return "round_video_messages", "video_message"
+    if message.audio:
+        return "files", "audio_file"
     if message.video:
         return "video_files", "video_file"
     if message.sticker:
@@ -131,9 +144,34 @@ def _media_kind(message: Message) -> tuple[str, str]:
     return "files", ""
 
 
+async def _transcribe_into(record: dict[str, Any], message: Message, file: Optional[Path],
+                           transcriber: Optional["speech.Transcriber"]) -> bool:
+    """Расшифровка голосового в record["transcript"]. Не скачанный в архив файл качается во
+    временный и удаляется. Ошибка не мешает архиву: следующий запуск попробует снова."""
+    if transcriber is None or not speech.is_transcribable(message):
+        return False
+    temp: Optional[Path] = None
+    try:
+        if file is None or not file.exists():
+            with tempfile.NamedTemporaryFile(prefix="tgchat-voice-", delete=False) as handle:
+                temp = Path(handle.name)
+            if not await message.download_media(file=str(temp)):
+                return False
+            file = temp
+        record["transcript"] = await asyncio.to_thread(transcriber.transcribe, file)
+        return True
+    except speech.SpeechError as exc:
+        log.warning("%s", exc)
+        return False
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
 async def _to_record(message: Message, chat_dir: Path, chat_cfg: dict[str, Any],
-                     me_name: str, me_id: int) -> dict[str, Any]:
-    """Сообщение → запись в формате экспорта Telegram Desktop; при необходимости качает вложение."""
+                     me_name: str, me_id: int,
+                     transcriber: Optional["speech.Transcriber"] = None) -> tuple[dict[str, Any], int]:
+    """Сообщение → (запись в формате экспорта Telegram Desktop, сколько байт скачано)."""
     local = message.date.astimezone()
     record: dict[str, Any] = {
         "id": message.id,
@@ -150,8 +188,9 @@ async def _to_record(message: Message, chat_dir: Path, chat_cfg: dict[str, Any],
         record["reply_to_message_id"] = message.reply_to.reply_to_msg_id
     if message.fwd_from:
         record["forwarded_from"] = getattr(message.fwd_from, "from_name", None) or "переслано"
-    if not message.media or message.web_preview:
-        return record
+    # Нечего качать: ссылка (в том числе без построенного превью), геоточка, контакт, опрос.
+    if not message.media or message.web_preview or message.file is None:
+        return record, 0
 
     folder, media_type = _media_kind(message)
     if media_type:
@@ -165,18 +204,28 @@ async def _to_record(message: Message, chat_dir: Path, chat_cfg: dict[str, Any],
     too_big = size > chat_cfg["maxFileMb"] * 1024 * 1024
     if not want or too_big:
         record[key] = "(не скачано: " + ("больше лимита" if want else "выключено в настройках") + ")"
-        return record
+        await _transcribe_into(record, message, None, transcriber)
+        return record, 0
     ext = message.file.ext if message.file and message.file.ext else ""
     name = f"{message.id}{ext}" if message.photo or not (message.file and message.file.name) \
         else f"{message.id}_{message.file.name}"
     target = chat_dir / folder / name
+    downloaded = 0
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
-        await message.download_media(file=str(target))
+        # Сначала во временный файл: прерванная загрузка не оставит «битый» файл под нужным именем.
+        partial = target.with_name(target.name + ".part")
+        saved = await message.download_media(file=str(partial))
+        if not saved or not partial.exists():
+            record[key] = "(не скачано: Telegram не отдал файл)"
+            return record, 0
+        partial.replace(target)
+        downloaded = target.stat().st_size
     record[key] = f"{folder}/{name}"
     if size:
         record["file_size" if key == "file" else "photo_file_size"] = size
-    return record
+    await _transcribe_into(record, message, target, transcriber)
+    return record, downloaded
 
 
 def _apply_retention(messages: list[dict[str, Any]], chat_dir: Path, days: int) -> int:
@@ -198,9 +247,46 @@ def _apply_retention(messages: list[dict[str, Any]], chat_dir: Path, days: int) 
     return removed
 
 
-async def archive_chat(client: TelegramClient, alias: str, chat_id: int,
-                       settings: dict[str, Any], progress: Callable[[str], None]) -> dict[str, Any]:
-    """Дописывает в архив чата сообщения новее последнего сохранённого."""
+def _save(result_file: Path, header: dict[str, Any], messages: list[dict[str, Any]]) -> None:
+    """Атомарно записывает result.json."""
+    tmp = result_file.with_suffix(".tmp")
+    tmp.write_text(json.dumps({**header, "messages": messages}, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
+    tmp.replace(result_file)
+
+
+TRANSCRIBABLE_TYPES = ("voice_message", "video_message", "audio_file")
+
+
+async def _backfill_transcripts(messages: list[dict[str, Any]], chat_dir: Path,
+                                transcriber: "speech.Transcriber", state: dict[str, Any],
+                                progress: Progress) -> int:
+    """Расшифровывает голосовые, сохранённые раньше без расшифровки (файл уже в архиве)."""
+    todo = [m for m in messages if m.get("media_type") in TRANSCRIBABLE_TYPES and "transcript" not in m
+            and isinstance(m.get("file"), str) and (chat_dir / m["file"]).exists()]
+    if not todo:
+        return 0
+    state.update(stage="voice", processed=0, expected=len(todo))
+    done = 0
+    for number, message in enumerate(todo, start=1):
+        try:
+            message["transcript"] = await asyncio.to_thread(transcriber.transcribe, chat_dir / message["file"])
+            done += 1
+            state["voices"] += 1
+        except speech.SpeechError as exc:
+            log.warning("%s", exc)
+        state["processed"] = number
+        progress(dict(state))
+    return done
+
+
+async def archive_chat(client: TelegramClient, alias: str, chat_id: int, settings: dict[str, Any],
+                       progress: Progress, index: int = 1, count: int = 1,
+                       transcriber: Optional["speech.Transcriber"] = None) -> dict[str, Any]:
+    """Дописывает в архив чата сообщения новее последнего сохранённого.
+
+    result.json сохраняется по ходу работы: прерванный запуск продолжится с последнего сохранённого.
+    """
     chat_cfg = settings["chats"][alias]
     chat_dir = archive_dir(settings) / alias
     chat_dir.mkdir(parents=True, exist_ok=True)
@@ -219,26 +305,63 @@ async def archive_chat(client: TelegramClient, alias: str, chat_id: int,
     name = getattr(entity, "title", None) or " ".join(
         x for x in (getattr(entity, "first_name", None), getattr(entity, "last_name", None)) if x)
 
-    added = 0
-    async for message in client.iter_messages(entity, min_id=last_id, reverse=True):
-        if message.action is not None:  # служебные: звонки, закрепления и т.п.
-            continue
-        messages.append(await _to_record(message, chat_dir, chat_cfg, me_name, me.id))
-        added += 1
-        if added % 200 == 0:
-            progress(f"{alias}: +{added}")
-    removed = _apply_retention(messages, chat_dir, settings["retentionDays"])
+    header = {"name": name or alias, "id": chat_id,
+              "type": "personal_chat" if getattr(entity, "first_name", None) is not None else "group"}
 
-    out = {"name": name or alias, "type": "personal_chat" if getattr(entity, "first_name", None)
-           is not None else "group", "id": chat_id, "messages": messages}
-    tmp = result_file.with_suffix(".tmp")
-    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    tmp.replace(result_file)
-    return {"added": added, "removed": removed, "total": len(messages)}
+    # Сколько ждать: Telegram сообщает число сообщений в чате; минус уже сохранённые — приблизительно.
+    try:
+        in_chat = (await client.get_messages(entity, limit=0)).total or 0
+        expected: Optional[int] = max(in_chat - len(messages), 0)
+    except Exception:  # noqa: BLE001 — без оценки покажем бегущую полоску
+        expected = None
+    state = {"chat": alias, "index": index, "count": count, "processed": 0, "expected": expected,
+             "files": 0, "bytes": 0, "voices": 0, "stage": "chat"}
+    backfilled = 0
+    if transcriber is not None:
+        backfilled = await _backfill_transcripts(messages, chat_dir, transcriber, state, progress)
+        if backfilled:
+            _save(result_file, header, messages)
+        state.update(stage="chat", processed=0, expected=expected)
+    progress(dict(state))
+
+    added = 0
+    last_save = last_progress = time.monotonic()
+    since_save = 0
+    try:
+        async for message in client.iter_messages(entity, min_id=last_id, reverse=True):
+            state["processed"] += 1
+            if message.action is None:  # служебные (звонки, закрепления) не сохраняем
+                record, downloaded = await _to_record(message, chat_dir, chat_cfg, me_name, me.id,
+                                                      transcriber)
+                if "transcript" in record:
+                    state["voices"] += 1
+                messages.append(record)
+                added += 1
+                since_save += 1
+                if downloaded:
+                    state["files"] += 1
+                    state["bytes"] += downloaded
+            now = time.monotonic()
+            if now - last_progress >= PROGRESS_EVERY_SECONDS:
+                progress(dict(state))
+                last_progress = now
+            if since_save >= SAVE_EVERY_MESSAGES or (
+                    since_save and now - last_save >= SAVE_EVERY_SECONDS):
+                _save(result_file, header, messages)
+                since_save, last_save = 0, now
+    finally:
+        # Обрыв связи, ошибка, остановка — сохранить всё, что уже получено.
+        if since_save:
+            _save(result_file, header, messages)
+    removed = _apply_retention(messages, chat_dir, settings["retentionDays"])
+    _save(result_file, header, messages)
+    progress({**state, "stage": "chat-done"})
+    return {"added": added, "removed": removed, "total": len(messages),
+            "files": state["files"], "bytes": state["bytes"], "transcribed": state["voices"]}
 
 
 async def run_archive(client: TelegramClient, only: Optional[list[str]],
-                      progress: Callable[[str], None]) -> dict[str, Any]:
+                      progress: Progress) -> dict[str, Any]:
     """Архивирует включённые чаты (или указанные). Ошибка одного чата не останавливает остальные."""
     settings = load_settings()
     allowed = config.load_chats()
@@ -246,10 +369,14 @@ async def run_archive(client: TelegramClient, only: Optional[list[str]],
                if (only and a in only) or (not only and c["enabled"])]
     report: dict[str, Any] = {"startedAt": datetime.now().astimezone().isoformat(timespec="seconds"),
                               "chats": {}}
-    for alias in targets:
-        progress(f"{alias}: начинаю")
+    # Расшифровка голосовых — если включена во вкладке «Голосовые»; модель одна на весь запуск.
+    transcriber = speech.Transcriber() if speech.is_enabled() else None
+    for number, alias in enumerate(targets, start=1):
+        progress({"chat": alias, "index": number, "count": len(targets), "processed": 0,
+                  "expected": None, "files": 0, "bytes": 0, "voices": 0, "stage": "start"})
         try:
-            report["chats"][alias] = await archive_chat(client, alias, allowed[alias], settings, progress)
+            report["chats"][alias] = await archive_chat(client, alias, allowed[alias], settings,
+                                                        progress, number, len(targets), transcriber)
         except Exception as exc:  # noqa: BLE001 — в отчёт, идём к следующему чату
             report["chats"][alias] = {"error": f"{type(exc).__name__}: {exc}"}
     report["finishedAt"] = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -342,7 +469,18 @@ async def _main_async(only: list[str], to_file: bool) -> int:
         await client.connect()
         if not await client.is_user_authorized():
             raise config.ConfigError("Вход в Telegram не выполнен: запустите tgchat-setup.")
-        report = await run_archive(client, only or None, lambda s: _log(s, to_file))
+        logged: dict[str, int] = {}
+
+        def progress(p: dict[str, Any]) -> None:
+            if p["stage"] == "start":
+                _log(f"{p['chat']}: начинаю ({p['index']} из {p['count']})", to_file)
+            elif p["stage"] == "voice" and p["processed"] == 1:
+                _log(f"{p['chat']}: расшифровываю сохранённые раньше голосовые: {p['expected']}", to_file)
+            elif p["stage"] == "chat" and p["processed"] - logged.get(p["chat"], 0) >= 500:
+                logged[p["chat"]] = p["processed"]
+                _log(f"{p['chat']}: {p['processed']} сообщ., файлов {p['files']}", to_file)
+
+        report = await run_archive(client, only or None, progress)
     finally:
         if client.is_connected():
             await client.disconnect()
@@ -354,8 +492,9 @@ async def _main_async(only: list[str], to_file: bool) -> int:
             failed += 1
             _log(f"{alias}: ОШИБКА {item['error']}", to_file)
         else:
+            voices = f", расшифровано голосовых {item['transcribed']}" if item.get("transcribed") else ""
             _log(f"{alias}: +{item['added']}, удалено по сроку {item['removed']}, "
-                 f"всего {item['total']}", to_file)
+                 f"всего {item['total']}{voices}", to_file)
     if not report["chats"]:
         _log("нет чатов с включённым архивом", to_file)
     return 1 if failed else 0

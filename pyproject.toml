@@ -1,12 +1,15 @@
 [project]
 name = "telegram-chat-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "MCP-сервер: чтение и отправка сообщений в разрешённых чатах Telegram под аккаунтом пользователя"
 requires-python = ">=3.11"
 # Версии закреплены: обновлять осознанно, с просмотром изменений — код работает с ключом от аккаунта.
 dependencies = [
     "telethon==1.46.0",
     "mcp==2.3.0",
+    # Расшифровка голосовых (вкладка «Голосовые»); av 19 убрал параметр, нужный faster-whisper.
+    "faster-whisper==1.2.1",
+    "av>=11,<19",
 ]
 
 [project.scripts]

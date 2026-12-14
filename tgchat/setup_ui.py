@@ -35,7 +35,7 @@ from telethon.errors import (FloodWaitError, PasswordHashInvalidError, PhoneCode
                              PhoneCodeInvalidError, PhoneNumberInvalidError, RPCError,
                              SessionPasswordNeededError)
 
-from tgchat import __version__, archive
+from tgchat import __version__, archive, speech
 from tgchat import client as tg
 from tgchat import config
 
@@ -59,7 +59,8 @@ class SetupState:
         self.last_activity = time.monotonic()
         self.stop = threading.Event()
         self.archive_task: Optional[asyncio.Task] = None
-        self.archive_progress = ""
+        self.archive_progress: dict[str, Any] = {}
+        self.voice_download = speech.ModelDownload()
 
     def run(self, coro: Any, timeout: float = 90) -> Any:
         """Выполнить корутину в потоке Telethon и дождаться результата."""
@@ -91,6 +92,7 @@ class SetupState:
             "permissions": _settings_groups(),
             "archive": self.archive_info(),
             "version": __version__,
+            "voice": speech.info(self.voice_download),
         }
         if result["credentials"]:
             client = await self.get_client()
@@ -186,18 +188,19 @@ class SetupState:
         if not await client.is_user_authorized():
             raise SetupError("Сначала войдите в Telegram.")
 
-        def progress(line: str) -> None:
-            self.archive_progress = line
+        def progress(item: dict[str, Any]) -> None:
+            self.archive_progress = item
             self.last_activity = time.monotonic()
 
         async def job() -> None:
             try:
                 await archive.run_archive(client, only or None, progress)
-                self.archive_progress = "готово"
+                self.archive_progress = {"stage": "done"}
             except Exception as exc:  # noqa: BLE001 — показать в окне
-                self.archive_progress = f"ошибка: {_friendly(exc)}"
+                self.archive_progress = {"stage": "error", "message": _friendly(exc)}
 
-        self.archive_progress = "запуск…"
+        self.archive_progress = {"stage": "start", "chat": "", "index": 0, "count": 0,
+                                 "processed": 0, "expected": None, "files": 0, "bytes": 0}
         self.archive_task = asyncio.ensure_future(job())
 
     async def logout(self) -> None:
@@ -460,12 +463,21 @@ def make_handler(state: SetupState, token: str, port_ref: list[int]) -> type:
                 return state.archive_info()
             if path == "/api/archive/status":
                 return state.archive_info()
+            if path == "/api/voice/save":
+                settings = speech.save_settings(dict(body.get("settings", {})))
+                if settings["enabled"]:
+                    state.voice_download.start(settings)  # скачать модель заранее, в фоне
+                return speech.info(state.voice_download)
+            if path == "/api/voice/status":
+                return speech.info(state.voice_download)
             if path == "/api/logout":
                 state.run(state.logout())
                 return {"ok": True}
             if path == "/api/finish":
                 if state.archive_task is not None and not state.archive_task.done():
                     raise SetupError("Идёт архивация — дождитесь окончания, потом закройте.")
+                if state.voice_download.running():
+                    raise SetupError("Скачивается модель расшифровки — дождитесь окончания, потом закройте.")
                 state.stop.set()
                 return {"ok": True}
             raise SetupError("Неизвестный запрос.")
@@ -499,7 +511,8 @@ def main() -> None:
         webbrowser.open(url)
     try:
         while not state.stop.wait(1):
-            busy_archive = state.archive_task is not None and not state.archive_task.done()
+            busy_archive = (state.archive_task is not None and not state.archive_task.done()) \
+                or state.voice_download.running()
             if not busy_archive and time.monotonic() - state.last_activity > IDLE_TIMEOUT_SECONDS:
                 print("30 минут без действий — закрываю.")
                 break

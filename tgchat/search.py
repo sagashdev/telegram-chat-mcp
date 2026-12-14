@@ -55,6 +55,8 @@ def search(files: dict[str, Path], pattern: str = "", date_from: str = "", date_
             if message.get("type") != "message" or not lower <= message.get("date", "")[:16] <= upper:
                 continue
             body = _text(message)
+            if message.get("transcript"):
+                body = (body + "\n" if body else "") + "🎤 " + message["transcript"]
             attachments = " ".join(f"[{k}: {message[k]}]" for k in ("photo", "file") if message.get(k))
             if regex and not (regex.search(body) or regex.search(attachments)):
                 continue
