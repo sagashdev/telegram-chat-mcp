@@ -1,0 +1,27 @@
+[project]
+name = "telegram-chat-mcp"
+version = "0.1.0"
+description = "MCP-сервер: чтение и отправка сообщений в разрешённых чатах Telegram под аккаунтом пользователя"
+requires-python = ">=3.11"
+# Версии закреплены: обновлять осознанно, с просмотром изменений — код работает с ключом от аккаунта.
+dependencies = [
+    "telethon==1.46.0",
+    "mcp==2.3.0",
+]
+
+[project.scripts]
+tgchat-login = "tgchat.login:main"
+tgchat-mcp = "tgchat.server:main"
+tgchat-setup = "tgchat.setup_ui:main"
+tgchat-archive = "tgchat.archive:main"
+tgchat-search = "tgchat.search:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["tgchat"]
+
+[tool.setuptools.package-data]
+tgchat = ["*.html"]

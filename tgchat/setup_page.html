@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>telegram-chat-mcp — настройка</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #6b7280; --line: #e3e6eb;
+    --accent: #2a7fd4; --ok: #1f9d55; --err: #c53030;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15181e; --card: #1d2129; --text: #e6e8ec; --muted: #9aa3b2; --line: #2c323d;
+            --accent: #5aa7f0; --ok: #48bb78; --err: #f56565; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 32px auto; padding: 0 16px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+            padding: 18px 20px; margin-bottom: 14px; }
+  section.locked { opacity: .5; pointer-events: none; }
+  h2 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; gap: 10px; }
+  .num { width: 24px; height: 24px; border-radius: 50%; background: var(--line); display: inline-grid;
+         place-items: center; font-size: 13px; }
+  .done .num { background: var(--ok); color: #fff; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input[type=text], input[type=password], input[type=tel] {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit; }
+  button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
+           font: inherit; cursor: pointer; margin-top: 12px; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .ok { color: var(--ok); } .err { color: var(--err); min-height: 1.2em; font-size: 14px; margin-top: 8px; }
+  ol.how { margin: 6px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+  .list { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; }
+  .item { display: grid; grid-template-columns: 22px 1fr 140px; gap: 8px; align-items: center;
+          padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item .kind { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .item input[type=text] { padding: 5px 8px; font-size: 13px; }
+  code.cmd { display: block; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line);
+             border-radius: 8px; font: 13px/1.4 ui-monospace, monospace; word-break: break-all; }
+  .warn { border-left: 3px solid var(--accent); padding: 6px 10px; margin-top: 12px; font-size: 14px;
+          color: var(--muted); }
+  .hidden { display: none !important; }
+  nav.tabs { display: flex; gap: 4px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+  nav.tabs button { margin: 0; background: transparent; color: var(--muted); border-radius: 8px 8px 0 0;
+                    padding: 8px 14px; border-bottom: 2px solid transparent; }
+  nav.tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  body.settings .num { display: none; }
+  .perm { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;
+          padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  .perm:last-child { border-bottom: 0; }
+  .perm small { display: block; color: var(--muted); }
+  .switch { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(10, 14, 20, .55); display: grid;
+              place-items: center; padding: 16px; z-index: 10; }
+  .modal { background: var(--card); border: 1px solid var(--line); border-radius: 14px; max-width: 480px;
+           width: 100%; padding: 22px 24px 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+  .modal h3 { margin: 0 0 10px; font-size: 18px; }
+  .modal .body { color: var(--text); font-size: 15px; }
+  .modal .body ul { margin: 8px 0; padding-left: 20px; color: var(--muted); }
+  .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .modal .actions button { margin: 0; }
+  button.danger { background: var(--err); }
+  footer { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 40px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>telegram-chat-mcp</h1>
+  <p class="sub" id="subtitle">Настройка доступа Claude к выбранным чатам Telegram. Всё хранится только на этом компьютере.</p>
+  <div id="send-banner" class="warn hidden" style="border-left-color:var(--err);color:var(--err);margin:0 0 14px">
+    ⚠ Отправка сообщений без подтверждения включена — вкладка «Разрешения», переключатель <code>chat_send</code>.</div>
+  <nav class="tabs hidden" id="tabs">
+    <button data-tab="chats" onclick="openTab('chats')">Чаты</button>
+    <button data-tab="perms" onclick="openTab('perms')">Разрешения</button>
+    <button data-tab="archive" onclick="openTab('archive')">Архив</button>
+    <button data-tab="connect" onclick="openTab('connect')">Подключение</button>
+    <button data-tab="account" onclick="openTab('account')">Аккаунт</button>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="num">1</span> Ключи приложения Telegram</h2>
+    <div id="s1-done" class="hidden"><span class="ok">✓ Ключи сохранены.</span>
+      <button class="ghost" onclick="show('s1-form', true)">Изменить</button></div>
+    <div id="s1-form">
+      <ol class="how">
+        <li>Откройте <a href="https://my.telegram.org/apps" target="_blank" rel="noopener noreferrer">my.telegram.org/apps</a>
+            и войдите (код придёт в приложение Telegram).</li>
+        <li>Создайте приложение: любое название, Platform — Desktop. Бесплатно.</li>
+        <li>Скопируйте сюда <b>App api_id</b> и <b>App api_hash</b>.</li>
+      </ol>
+      <label for="apiId">api_id</label><input id="apiId" type="text" inputmode="numeric" autocomplete="off">
+      <label for="apiHash">api_hash</label><input id="apiHash" type="password" autocomplete="off">
+      <button onclick="saveCredentials()">Сохранить</button>
+      <div class="err" id="s1-err"></div>
+    </div>
+  </section>
+
+  <section id="s2" class="locked">
+    <h2><span class="num">2</span> Вход в аккаунт</h2>
+    <div id="s2-done" class="hidden">
+      <span class="ok">✓ Вход выполнен:</span> <b id="me"></b>
+      <p class="hint">В Telegram → Настройки → Устройства этот вход называется «telegram-chat-mcp».</p>
+      <button class="ghost" onclick="logout()">Выйти и удалить сессию</button>
+    </div>
+    <div id="s2-phone">
+      <label for="phone">Номер телефона</label>
+      <input id="phone" type="tel" placeholder="+7 7xx xxx xx xx" autocomplete="off">
+      <button onclick="loginStart()">Получить код</button>
+    </div>
+    <div id="s2-code" class="hidden">
+      <label for="code">Код из Telegram (придёт в приложение, от «Telegram»)</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code">
+      <div class="row"><button onclick="loginCode()">Войти</button>
+        <button class="ghost" onclick="show('s2-phone', true); show('s2-code', false)">Другой номер</button></div>
+    </div>
+    <div id="s2-pass" class="hidden">
+      <label for="password">Облачный пароль (двухэтапная проверка)</label>
+      <input id="password" type="password" autocomplete="current-password">
+      <button onclick="loginPassword()">Войти</button>
+    </div>
+    <div class="err" id="s2-err"></div>
+  </section>
+
+  <section id="s3" class="locked">
+    <h2><span class="num">3</span> Разрешённые чаты</h2>
+    <p class="hint">Claude увидит только отмеченные чаты. Псевдоним — короткое имя, по которому Claude обращается к чату.</p>
+    <div class="row">
+      <input id="q" type="text" placeholder="Поиск по имени" style="flex:1" onkeydown="if(event.key==='Enter')loadDialogs()">
+      <button onclick="loadDialogs()" style="margin-top:0">Найти</button>
+    </div>
+    <div class="list" id="dialogs"><div class="item" style="display:block;color:var(--muted)">Загрузка…</div></div>
+    <button onclick="saveChats()">Сохранить выбор</button>
+    <span id="s3-saved" class="ok hidden" style="margin-left:8px">✓ Сохранено</span>
+    <div class="err" id="s3-err"></div>
+  </section>
+
+  <section id="s4" class="locked">
+    <h2><span class="num">4</span> Подключить к Claude Code</h2>
+    <p class="hint">Отметьте профили Claude Code, в которых нужен доступ к чатам:</p>
+    <div class="list" id="profiles"></div>
+    <button onclick="connectClaude()">Подключить</button>
+    <div class="err" id="s4-err"></div>
+    <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Подключить вручную, командой</summary>
+      <code class="cmd" id="cmd" style="margin-top:8px"></code>
+      <div class="row"><button class="ghost" onclick="copyCmd()">Скопировать</button><span id="copied" class="ok hidden">✓</span></div>
+    </details>
+    <p class="hint">После подключения откройте <b>новую</b> сессию Claude — в уже открытых инструменты не появятся.</p>
+  </section>
+
+  <section id="s5" class="locked">
+    <h2><span class="num">5</span> Разрешения Claude</h2>
+    <p class="hint">Что Claude может делать без вопроса. Остальное — с подтверждением в окне Claude.
+      Записывается в <code>permissions.allow</code> настроек профиля.</p>
+    <div id="perms-tip" class="warn" style="margin:0 0 12px"></div>
+    <div id="perms"></div>
+    <div class="err" id="s5-err"></div>
+  </section>
+
+  <section id="s6" class="locked">
+    <h2><span class="num">6</span> Архив переписки <span class="kind" style="font-weight:400">— необязательно</span></h2>
+    <p class="hint">Копия сообщений на этом компьютере: дополняется новыми, работает, даже если сообщения
+      удалят в Telegram. Формат — как экспорт Telegram Desktop.</p>
+    <label for="arch-dir">Папка архива</label>
+    <input id="arch-dir" type="text">
+    <p class="hint" id="arch-path"></p>
+
+    <label>Чаты</label>
+    <div class="list" id="arch-chats" style="max-height:none"></div>
+
+    <label style="margin-top:14px"><input type="checkbox" id="arch-on"> Запускать по расписанию</label>
+    <div id="arch-sched">
+      <div class="row" id="arch-days" style="margin-top:6px"></div>
+      <label for="arch-times">Время (через запятую, ЧЧ:ММ)</label>
+      <input id="arch-times" type="text" placeholder="21:00">
+      <p class="hint">Если компьютер был выключен в это время — архив обновится при следующем включении.</p>
+    </div>
+
+    <label for="arch-ret">Хранить сообщения</label>
+    <select id="arch-ret" style="padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit">
+      <option value="0">всё время</option><option value="90">3 месяца</option><option value="180">6 месяцев</option>
+      <option value="365">1 год</option><option value="730">2 года</option><option value="1825">5 лет</option>
+    </select>
+    <p class="hint">Сообщения старше срока и их файлы удаляются из архива при очередном запуске.</p>
+
+    <div class="row">
+      <button onclick="saveArchive()">Сохранить</button>
+      <button class="ghost" id="arch-run" onclick="runArchive()">Архивировать сейчас</button>
+      <span id="arch-saved" class="ok hidden">✓ Сохранено</span>
+    </div>
+    <div class="err" id="s6-err"></div>
+    <div class="warn" id="arch-status" style="margin-top:12px"></div>
+  </section>
+
+  <footer>
+    <span class="hint" id="footer-hint"></span>
+    <button onclick="finish()">Готово — закрыть настройку</button>
+  </footer>
+</main>
+<div class="modal-bg hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <h3 id="modal-title"></h3>
+    <div class="body" id="modal-body"></div>
+    <div class="actions">
+      <button class="ghost" id="modal-cancel">Отмена</button>
+      <button id="modal-ok"></button>
+    </div>
+  </div>
+</div>
+<script>
+  // Токен из ссылки запоминаем во вкладке: перезагрузка страницы его не теряет,
+  // а в адресной строке и истории браузера он не остаётся.
+  const fromUrl = new URLSearchParams(location.search).get('t');
+  if (fromUrl) sessionStorage.setItem('tgchat-token', fromUrl);
+  const TOKEN = sessionStorage.getItem('tgchat-token') || '';
+  history.replaceState(null, '', '/');
+  let selected = {};                              // id -> псевдоним
+
+  async function api(path, body) {
+    const r = await fetch('/api/' + path, {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Token': TOKEN},
+      body: JSON.stringify(body || {})
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'Ошибка');
+    return data;
+  }
+  const $ = id => document.getElementById(id);
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+  function setErr(id, e) { $(id).textContent = e ? (e.message || e) : ''; }
+  function lock(id, on) { $(id).classList.toggle('locked', on); }
+  function done(id, on) { $(id).classList.toggle('done', on); }
+  async function busy(btn, fn) {
+    const b = btn || (event && event.target); if (b) b.disabled = true;
+    try { await fn(); } finally { if (b) b.disabled = false; }
+  }
+
+  async function refresh() {
+    const s = await api('status');
+    done('s1', s.credentials); show('s1-done', s.credentials); show('s1-form', !s.credentials);
+    lock('s2', !s.credentials);
+    done('s2', s.authorized); show('s2-done', s.authorized);
+    if (s.authorized) { show('s2-phone', false); show('s2-code', false); show('s2-pass', false);
+      $('me').textContent = s.me.name + (s.me.username ? ' (@' + s.me.username + ')' : ''); }
+    else if ($('s2-code').classList.contains('hidden') && $('s2-pass').classList.contains('hidden')) show('s2-phone', true);
+    lock('s3', !s.authorized); lock('s4', !s.authorized);
+    selected = {}; for (const [alias, id] of Object.entries(s.chats)) selected[id] = alias;
+    done('s3', Object.keys(s.chats).length > 0);
+    $('cmd').textContent = s.mcpCommand;
+    $('footer-hint').textContent = 'telegram-chat-mcp ' + s.version;
+    renderProfiles(s.claudeProfiles);
+    lock('s5', !s.authorized);
+    lock('s6', !s.authorized || !Object.keys(s.chats).length);
+    renderArchive(s.archive);
+    renderPerms(s.permissions);
+    const complete = s.credentials && s.authorized && Object.keys(s.chats).length > 0
+                     && s.claudeProfiles.some(p => p.connected);
+    if (complete && !document.body.classList.contains('settings')) enterSettings();
+    if (s.authorized && !$('dialogs').dataset.loaded) loadDialogs();
+  }
+
+  function saveCredentials() { busy(null, async () => {
+    try { setErr('s1-err');
+      await api('credentials', {apiId: $('apiId').value, apiHash: $('apiHash').value});
+      $('apiHash').value = ''; await refresh();
+    } catch (e) { setErr('s1-err', e); } }); }
+
+  function loginStart() { busy(null, async () => {
+    try { setErr('s2-err'); await api('login/start', {phone: $('phone').value});
+      show('s2-phone', false); show('s2-code', true); $('code').focus();
+    } catch (e) { setErr('s2-err', e); } }); }
+
+  function loginCode() { busy(null, async () => {
+    try { setErr('s2-err'); const r = await api('login/code', {code: $('code').value});
+      $('code').value = ''; show('s2-code', false);
+      if (r.done) await refresh(); else { show('s2-pass', true); $('password').focus(); }
+    } catch (e) { setErr('s2-err', e); } }); }
+
+  function loginPassword() { busy(null, async () => {
+    try { setErr('s2-err'); await api('login/password', {password: $('password').value});
+      $('password').value = ''; show('s2-pass', false); await refresh();
+    } catch (e) { setErr('s2-err', e); } }); }
+
+  // Своё окно подтверждения по центру страницы вместо системного confirm().
+  function askConfirm({title, html, okText, danger}) {
+    return new Promise(resolve => {
+      $('modal-title').textContent = title;
+      $('modal-body').innerHTML = html;
+      $('modal-ok').textContent = okText;
+      $('modal-ok').classList.toggle('danger', !!danger);
+      show('modal', true);
+      $('modal-cancel').focus();
+      const close = result => {
+        show('modal', false);
+        document.removeEventListener('keydown', onKey);
+        $('modal-ok').onclick = $('modal-cancel').onclick = $('modal').onclick = null;
+        resolve(result);
+      };
+      const onKey = e => { if (e.key === 'Escape') close(false); };
+      document.addEventListener('keydown', onKey);
+      $('modal-ok').onclick = () => close(true);
+      $('modal-cancel').onclick = () => close(false);
+      $('modal').onclick = e => { if (e.target === $('modal')) close(false); };   // клик по фону — отмена
+    });
+  }
+
+  async function logout() {
+    const ok = await askConfirm({title: 'Выйти из Telegram?', okText: 'Выйти', danger: true,
+      html: 'Сессия будет завершена в Telegram и удалена с этого компьютера. Claude потеряет доступ к ' +
+            'переписке, пока вы не войдёте снова.'});
+    if (!ok) return;
+    busy(null, async () => { try { await api('logout'); $('dialogs').dataset.loaded = '';
+      show('s2-phone', true); await refresh(); } catch (e) { setErr('s2-err', e); } }); }
+
+  function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function suggest(name) {
+    const map = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',
+      о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ы:'y',э:'e',ю:'yu',я:'ya',
+      ә:'a',ғ:'g',қ:'k',ң:'n',ө:'o',ұ:'u',ү:'u',һ:'h',і:'i'};
+    const s = (name || '').toLowerCase().split(' ')[0].split('').map(c => map[c] ?? c).join('');
+    return s.replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'chat';
+  }
+
+  function loadDialogs() { busy(null, async () => {
+    try { setErr('s3-err'); $('dialogs').innerHTML = '<div class="item" style="display:block;color:var(--muted)">Загрузка…</div>';
+      const list = await api('dialogs', {query: $('q').value});
+      $('dialogs').dataset.loaded = '1';
+      // выбранные сверху
+      list.sort((a, b) => (b.id in selected) - (a.id in selected));
+      $('dialogs').innerHTML = list.map(d => `
+        <div class="item">
+          <input type="checkbox" data-id="${d.id}" ${d.id in selected ? 'checked' : ''} onchange="toggle(this)">
+          <div>${esc(d.name)}<span class="kind">${d.kind}</span></div>
+          <input type="text" data-alias="${d.id}" value="${esc(selected[d.id] || suggest(d.name))}"
+                 ${d.id in selected ? '' : 'disabled'} oninput="selected[${d.id}] = this.value">
+        </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">Ничего не найдено</div>';
+    } catch (e) { setErr('s3-err', e); } }); }
+
+  function toggle(cb) {
+    const id = cb.dataset.id, alias = document.querySelector(`[data-alias="${id}"]`);
+    alias.disabled = !cb.checked;
+    if (cb.checked) selected[id] = alias.value; else delete selected[id];
+    show('s3-saved', false);
+  }
+
+  function saveChats() { busy(null, async () => {
+    try { setErr('s3-err'); const chats = {};
+      for (const [id, alias] of Object.entries(selected)) {
+        if (chats[alias] !== undefined) throw new Error('Псевдоним «' + alias + '» использован дважды.');
+        chats[alias] = Number(id);
+      }
+      await api('chats', {chats}); show('s3-saved', true); done('s3', Object.keys(chats).length > 0);
+    } catch (e) { setErr('s3-err', e); } }); }
+
+  function renderProfiles(list) {
+    done('s4', list.some(p => p.connected));
+    $('profiles').innerHTML = list.map(p => `
+      <div class="item" style="grid-template-columns:22px 1fr auto">
+        <input type="checkbox" data-profile="${esc(p.key)}" ${p.connected ? 'checked disabled' : 'checked'}>
+        <div>${esc(p.label)}</div>
+        <span class="${p.connected ? 'ok' : 'kind'}">${p.connected ? '✓ подключён' : 'не подключён'}</span>
+      </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">Профили Claude Code не найдены</div>';
+  }
+
+  function connectClaude() { busy(null, async () => {
+    try { setErr('s4-err');
+      const keys = [...document.querySelectorAll('[data-profile]')].filter(c => c.checked && !c.disabled).map(c => c.dataset.profile);
+      if (!keys.length) { setErr('s4-err', 'Нечего подключать — все отмеченные уже подключены.'); return; }
+      const res = await api('claude/connect', {profiles: keys});
+      const bad = res.filter(r => !r.ok);
+      if (bad.length) setErr('s4-err', bad.map(r => r.key + ': ' + r.message).join('; '));
+      renderProfiles((await api('status')).claudeProfiles);
+    } catch (e) { setErr('s4-err', e); } }); }
+
+  const TABS = {chats: ['s3'], perms: ['s5'], archive: ['s6'], connect: ['s4'], account: ['s1', 's2']};
+
+  function enterSettings() {
+    document.body.classList.add('settings');
+    $('subtitle').textContent = 'Настройки. Изменения сохраняются сразу; новые сессии Claude подхватят их при запуске.';
+    show('tabs', true);
+    openTab(sessionStorage.getItem('tgchat-tab') || 'chats');
+  }
+
+  function openTab(name) {
+    sessionStorage.setItem('tgchat-tab', name);
+    for (const ids of Object.values(TABS)) ids.forEach(id => show(id, false));
+    TABS[name].forEach(id => show(id, true));
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  }
+
+  const TOOL_INFO = {
+    chat_list: ['chat_list', 'список разрешённых чатов'],
+    chat_read: ['chat_read', 'читать сообщения за период, искать по тексту'],
+    chat_new: ['chat_new', 'читать новые сообщения и отмечать прочитанными'],
+    chat_media: ['chat_media', 'скачивать фото и файлы из сообщений'],
+    chat_search: ['chat_search', 'искать по локальному архиву переписки'],
+  };
+
+  function renderPerms(groups) {
+    $('perms').innerHTML = groups.map(g => `
+      <div class="list" style="margin-bottom:12px; max-height:none">
+        <div class="perm" style="background:var(--bg)"><div><b>Профили: ${g.profiles.map(p => p === 'default' ? 'основной' : esc(p)).join(', ')}</b>
+          <small>${esc(g.file)}${g.profiles.length > 1 ? ' — общий файл' : ''}</small></div>
+          <button class="ghost" style="margin:0" onclick="setAll(${g.id}, true)">Разрешить всё чтение</button></div>
+        ${Object.entries(TOOL_INFO).map(([tool, [name, desc]]) => `
+          <div class="perm"><div><code>${name}</code><small>${desc}</small></div>
+            <label class="switch"><input type="checkbox" ${g.tools[tool] ? 'checked' : ''}
+              onchange="setPerm(${g.id}, '${tool}', this.checked)">без вопроса</label></div>`).join('')}
+        <div class="perm"${g.sendAllowed ? ' style="background:color-mix(in srgb, var(--err) 10%, transparent)"' : ''}>
+          <div><code>chat_send</code><small>отправка сообщений от вашего имени</small>
+          ${g.sendAllowed ? '<small class="err" style="margin:0">⚠ отправка без подтверждения</small>' : ''}</div>
+          <label class="switch"><input type="checkbox" ${g.sendAllowed ? 'checked' : ''}
+            onchange="toggleSend(${g.id}, this)">без вопроса</label></div>
+      </div>`).join('') || '<p class="hint">Профили Claude Code не найдены.</p>';
+    done('s5', groups.some(g => Object.values(g.tools).some(Boolean)));
+    const allRead = groups.some(g => Object.values(g.tools).every(Boolean));
+    $('perms-tip').innerHTML = allRead
+      ? '<span class="ok">✓ Чтение разрешено без вопроса.</span> Claude читает переписку сам; ' +
+        (groups.some(g => g.sendAllowed) ? 'отправка — <b>без подтверждения</b>.' : 'отправка — с вашим подтверждением.')
+      : '<b>Рекомендуем:</b> нажмите «Разрешить всё чтение» у нужных профилей. Тогда Claude сможет читать ' +
+        'переписку без вопроса, а отправка останется с вашим подтверждением.';
+    const anySend = groups.some(g => g.sendAllowed);
+    show('send-banner', anySend);
+  }
+
+  async function toggleSend(group, cb) {
+    if (cb.checked) {
+      const ok = await askConfirm({title: 'Отправка без подтверждения', okText: 'Включить', danger: true,
+        html: 'Claude сможет отправлять сообщения <b>от вашего имени</b> в разрешённые чаты, ' +
+              'и вы узнаете об этом только после отправки.<ul>' +
+              '<li>просьба, спрятанная в переписке или на скриншоте;</li>' +
+              '<li>случайная отправка данных из рабочей сессии;</li>' +
+              '<li>ответ не в тот чат.</li></ul>' +
+              'Claude всё равно отправляет только по вашей просьбе. Выключить можно в любой момент.'});
+      if (!ok) { cb.checked = false; return; }
+    }
+    try { setErr('s5-err');
+      renderPerms(await api('claude/permission', {group, tool: 'chat_send', allow: cb.checked, confirmSend: cb.checked}));
+    } catch (e) { setErr('s5-err', e); renderPerms((await api('status')).permissions); }
+  }
+
+  async function setPerm(group, tool, allow) {
+    try { setErr('s5-err'); renderPerms(await api('claude/permission', {group, tool, allow})); }
+    catch (e) { setErr('s5-err', e); renderPerms((await api('status')).permissions); }
+  }
+
+  async function setAll(group, allow) {
+    for (const tool of Object.keys(TOOL_INFO)) await setPerm(group, tool, allow);
+  }
+
+  const DAY_NAMES = {Mon: 'Пн', Tue: 'Вт', Wed: 'Ср', Thu: 'Чт', Fri: 'Пт', Sat: 'Сб', Sun: 'Вс'};
+  const MEDIA_NAMES = {none: 'только текст', photos: 'текст + фото', all: 'всё (фото, файлы, голосовые)'};
+  let archivePoll = null;
+
+  function renderArchive(a) {
+    const st = a.settings;
+    if (!st) return;
+    if (document.activeElement === null || !$('s6').contains(document.activeElement)) {
+      $('arch-dir').value = st.dir;
+      $('arch-on').checked = st.schedule.enabled;
+      $('arch-times').value = st.schedule.times.join(', ');
+      $('arch-ret').value = String(st.retentionDays);
+      if (![...$('arch-ret').options].some(o => o.value === String(st.retentionDays))) {
+        $('arch-ret').add(new Option(st.retentionDays + ' дн.', String(st.retentionDays)));
+        $('arch-ret').value = String(st.retentionDays);
+      }
+      $('arch-days').innerHTML = Object.entries(DAY_NAMES).map(([k, v]) =>
+        `<label class="switch" style="color:var(--text)"><input type="checkbox" data-day="${k}"
+          ${st.schedule.days.includes(k) ? 'checked' : ''}> ${v}</label>`).join('');
+      $('arch-chats').innerHTML = Object.entries(st.chats).map(([alias, c]) => `
+        <div class="item" style="grid-template-columns:22px 1fr 190px 90px">
+          <input type="checkbox" data-arch="${esc(alias)}" ${c.enabled ? 'checked' : ''}>
+          <div><b>${esc(alias)}</b></div>
+          <select data-media="${esc(alias)}" style="padding:5px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+            ${Object.entries(MEDIA_NAMES).map(([k, v]) => `<option value="${k}" ${c.media === k ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+          <label class="switch" title="Не скачивать файлы больше этого размера">
+            <input type="text" data-max="${esc(alias)}" value="${c.maxFileMb}" style="width:46px;padding:4px 6px"> МБ</label>
+        </div>`).join('') || '<div class="item" style="display:block;color:var(--muted)">Сначала отметьте чаты на вкладке «Чаты»</div>';
+    }
+    $('arch-path').textContent = 'Будет: ' + a.path + '/<псевдоним>/result.json';
+    show('arch-sched', $('arch-on').checked);
+    $('arch-on').onchange = () => show('arch-sched', $('arch-on').checked);
+
+    const lines = [];
+    if (a.running) lines.push('⏳ Идёт архивация: ' + esc(a.progress));
+    else if (a.progress && a.progress.startsWith('ошибка')) lines.push('<span class="err">' + esc(a.progress) + '</span>');
+    if (a.timer.available) lines.push(a.timer.active
+      ? 'Расписание включено, следующий запуск: <b>' + esc(a.timer.next || '—') + '</b>'
+      : 'Расписание выключено — архив обновляется только кнопкой.');
+    const r = a.report;
+    if (r && r.finishedAt) {
+      lines.push('Последний запуск: ' + esc(r.finishedAt.replace('T', ' ').slice(0, 16)));
+      for (const [alias, item] of Object.entries(r.chats || {})) {
+        lines.push('&nbsp;&nbsp;' + esc(alias) + ': ' + (item.error
+          ? '<span class="err">ошибка — ' + esc(item.error) + '</span>'
+          : `+${item.added} новых, всего ${item.total}` + (item.removed ? `, удалено по сроку ${item.removed}` : '')));
+      }
+    }
+    $('arch-status').innerHTML = lines.join('<br>') || 'Архив ещё не создавался.';
+    $('arch-run').disabled = a.running;
+    done('s6', !!(r && r.finishedAt) || a.timer.active);
+    if (a.running && !archivePoll) archivePoll = setInterval(pollArchive, 2000);
+    if (!a.running && archivePoll) { clearInterval(archivePoll); archivePoll = null; }
+  }
+
+  async function pollArchive() {
+    try { renderArchive(await api('archive/status')); } catch (e) { setErr('s6-err', e); }
+  }
+
+  function collectArchive() {
+    const chats = {};
+    document.querySelectorAll('[data-arch]').forEach(cb => {
+      const a = cb.dataset.arch;
+      chats[a] = {enabled: cb.checked,
+                  media: document.querySelector(`[data-media="${a}"]`).value,
+                  maxFileMb: Number(document.querySelector(`[data-max="${a}"]`).value) || 20};
+    });
+    return {dir: $('arch-dir').value, retentionDays: Number($('arch-ret').value), chats,
+            schedule: {enabled: $('arch-on').checked,
+                       days: [...document.querySelectorAll('[data-day]')].filter(c => c.checked).map(c => c.dataset.day),
+                       times: $('arch-times').value.split(',').map(t => t.trim()).filter(Boolean)}};
+  }
+
+  function saveArchive() { busy(null, async () => {
+    try { setErr('s6-err'); show('arch-saved', false);
+      document.activeElement && document.activeElement.blur();
+      renderArchive(await api('archive/save', {settings: collectArchive()})); show('arch-saved', true);
+    } catch (e) { setErr('s6-err', e); } }); }
+
+  function runArchive() { busy(null, async () => {
+    try { setErr('s6-err');
+      await api('archive/save', {settings: collectArchive()});
+      renderArchive(await api('archive/run', {}));
+    } catch (e) { setErr('s6-err', e); } }); }
+
+  function copyCmd() { navigator.clipboard.writeText($('cmd').textContent).then(() => show('copied', true)); }
+
+  function finish() { busy(null, async () => { await api('finish');
+    document.querySelector('main').innerHTML = '<h1>Настройка закрыта</h1><p class="sub">Вкладку можно закрыть. ' +
+      'Снова открыть — командой <code>tgchat-setup</code>.</p>'; }); }
+
+  if (!TOKEN) {
+    document.querySelector('main').innerHTML = '<h1>Нужна ссылка из терминала</h1><p class="sub">' +
+      'Откройте адрес с <code>?t=…</code>, который напечатала команда <code>tgchat-setup</code>.</p>';
+  } else {
+    refresh().catch(e => setErr('s1-err', e));
+  }
+</script>
+</body>
+</html>
