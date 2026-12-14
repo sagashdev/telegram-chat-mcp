@@ -55,6 +55,9 @@
                     padding: 8px 14px; border-bottom: 2px solid transparent; }
   nav.tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   body.settings .num { display: none; }
+  .settings-only { display: none; }
+  body.settings .settings-only, body.view-uninstall .settings-only { display: block; }
+  #un-result { white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
   /* Пока не пришло состояние (/api/status ходит в Telegram, 1–2 с) — только «Загрузка…»,
      иначе на миг мелькает пустой мастер, а потом страница перестраивается во вкладки. */
   body.loading main > *:not(#loading):not(h1) { display: none !important; }
@@ -222,7 +225,8 @@
       <div class="title" id="arch-p-title"></div>
       <div class="bar" id="arch-p-bar"><div class="fill" id="arch-p-fill" style="width:0"></div></div>
       <div class="line"><span id="arch-p-left"></span><span id="arch-p-right"></span></div>
-      <p class="hint">Вкладку можно закрыть — архивация идёт в программе. Не закрывайте терминал с tgchat-setup.</p>
+      <p class="hint">Окно можно закрыть — архивация продолжится. Открыть снова: «Telegram Chat MCP» в меню
+        приложений или <code>tgchat-setup</code>.</p>
     </div>
     <div class="warn" id="arch-status" style="margin-top:12px"></div>
   </section>
@@ -254,6 +258,21 @@
     <div class="warn" id="voice-status" style="margin-top:12px"></div>
   </section>
 
+  <section id="s8" class="settings-only">
+    <h2>Удаление программы</h2>
+    <p class="hint" id="un-summary">Будет удалено: …</p>
+    <label class="hidden" id="un-archive-row"><input type="checkbox" id="un-archive">
+      Удалить и архив переписки <span class="kind" id="un-archive-info"></span></label>
+    <p class="hint hidden" id="un-archive-hint">Это копия ваших переписок с вложениями — восстановить её будет нельзя.
+      Без галочки архив останется на диске.</p>
+    <label class="hidden" id="un-models-row"><input type="checkbox" id="un-models">
+      Удалить модель распознавания речи Whisper <span class="kind" id="un-models-info"></span></label>
+    <p class="hint hidden" id="un-models-hint">Модель лежит в общем кеше: если ею пользуются другие программы, они скачают её заново при следующем голосовом.</p>
+    <p class="hint hidden" id="un-dev">Программа запущена из окружения разработчика — его и папку проекта удалите сами.</p>
+    <button class="danger" onclick="uninstallApp()">Удалить telegram-chat-mcp</button>
+    <div class="err" id="s8-err"></div>
+  </section>
+
   <footer>
     <span class="hint" id="footer-hint"></span>
     <button onclick="finish()">Готово — закрыть настройку</button>
@@ -275,6 +294,8 @@
   const fromUrl = new URLSearchParams(location.search).get('t');
   if (fromUrl) sessionStorage.setItem('tgchat-token', fromUrl);
   const TOKEN = sessionStorage.getItem('tgchat-token') || '';
+  // Пункт «Удалить … полностью» по правой кнопке на иконке открывает окно с view=uninstall.
+  const VIEW = new URLSearchParams(location.search).get('view') || '';
   history.replaceState(null, '', '/');
   let selected = {};                              // id -> псевдоним
 
@@ -368,6 +389,35 @@
     });
   }
 
+  let uninstallPlan = null;
+  async function loadUninstallPlan() {
+    const p = uninstallPlan = await api('uninstall/plan');
+    $('un-summary').textContent = 'Будет удалено: ' + p.summary + '.';
+    show('un-archive-row', p.hasArchive); show('un-archive-hint', p.hasArchive);
+    $('un-archive-info').textContent = p.hasArchive ? `(${p.archivePath}, ${p.archiveSize})` : '';
+    show('un-models-row', p.hasModels); show('un-models-hint', p.hasModels);
+    $('un-models-info').textContent = p.hasModels ? `(${p.modelsSize})` : '';
+    show('un-dev', p.devInstall);
+  }
+
+  async function uninstallApp() {
+    const extra = [];
+    if ($('un-archive').checked) extra.push('<b>архив переписки</b>');
+    if ($('un-models').checked) extra.push('<b>модель Whisper</b>');
+    const ok = await askConfirm({title: 'Удалить telegram-chat-mcp?', okText: 'Удалить', danger: true,
+      html: 'Claude потеряет доступ к Telegram, вход будет завершён, настройки удалены.' +
+            (extra.length ? ' Также будут удалены: ' + extra.join(' и ') + '.' : ' Архив переписки останется.') +
+            '<br><br>Отменить это нельзя.'});
+    if (!ok) return;
+    busy(null, async () => {
+      try { setErr('s8-err');
+        const r = await api('uninstall/run', {archive: $('un-archive').checked, models: $('un-models').checked});
+        document.querySelector('main').innerHTML = '<h1>' + (r.failed ? 'Удалено, но не всё' : 'telegram-chat-mcp удалён') +
+          '</h1><div id="un-result"></div><p class="sub">Окно можно закрыть.</p>';
+        $('un-result').textContent = r.lines.join('\n');
+      } catch (e) { setErr('s8-err', e); } });
+  }
+
   async function logout() {
     const ok = await askConfirm({title: 'Выйти из Telegram?', okText: 'Выйти', danger: true,
       html: 'Сессия будет завершена в Telegram и удалена с этого компьютера. Claude потеряет доступ к ' +
@@ -436,7 +486,7 @@
       renderProfiles((await api('status')).claudeProfiles);
     } catch (e) { setErr('s4-err', e); } }); }
 
-  const TABS = {chats: ['s3'], perms: ['s5'], archive: ['s6'], voice: ['s7'], connect: ['s4'], account: ['s1', 's2']};
+  const TABS = {chats: ['s3'], perms: ['s5'], archive: ['s6'], voice: ['s7'], connect: ['s4'], account: ['s1', 's2', 's8']};
 
   function enterSettings() {
     document.body.classList.add('settings');
@@ -674,16 +724,26 @@
   function copyCmd() { navigator.clipboard.writeText($('cmd').textContent).then(() => show('copied', true)); }
 
   function finish() { busy(null, async () => { await api('finish');
+    window.close();  // окно приложения закрывается; обычная вкладка — нет, тогда сообщение ниже
     document.querySelector('main').innerHTML = '<h1>Настройка закрыта</h1><p class="sub">Вкладку можно закрыть. ' +
-      'Снова открыть — командой <code>tgchat-setup</code>.</p>'; }); }
+      'Снова открыть — «Telegram Chat MCP» в меню приложений или <code>tgchat-setup</code>.</p>'; }); }
 
   if (!TOKEN) {
     document.body.classList.remove('loading');
     document.querySelector('main').innerHTML = '<h1>Нужна ссылка из терминала</h1><p class="sub">' +
       'Откройте адрес с <code>?t=…</code>, который напечатала команда <code>tgchat-setup</code>.</p>';
   } else {
-    refresh().catch(e => setErr('s1-err', e))
+    refresh().then(() => {
+        if (VIEW === 'uninstall') {
+          document.body.classList.add('view-uninstall');
+          if (document.body.classList.contains('settings')) openTab('account');
+          $('s8').scrollIntoView({block: 'start'});
+        }
+        return loadUninstallPlan();
+      }).catch(e => setErr('s1-err', e))
       .finally(() => document.body.classList.remove('loading'));
+    // Пульс: пока окно открыто, программа не завершается; закрыли окно — через пару минут выйдет.
+    setInterval(() => api('ping').catch(() => {}), 20000);
   }
 </script>
 </body>

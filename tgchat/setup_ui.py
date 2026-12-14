@@ -1,15 +1,20 @@
-"""Окно настройки: локальная веб-страница для ключей, входа и выбора чатов.
+"""Окно настройки: локальная веб-страница для ключей, входа, чатов, архива и голосовых.
 
-  tgchat-setup            — поднять страницу на 127.0.0.1 и открыть её в браузере
-  tgchat-setup --no-open  — только напечатать адрес
+  tgchat-setup                    — открыть окно настройки (уже открыто — показать его)
+  tgchat-setup --browser          — во вкладке обычного браузера, а не отдельным окном
+  tgchat-setup --no-open          — только напечатать адрес
+  tgchat-setup --install-shortcut — добавить «Telegram Chat MCP» в меню приложений (Linux)
+  tgchat-setup --remove-shortcut  — убрать из меню
+  tgchat-setup --uninstall        — открыть окно сразу на экране удаления программы
 
 Безопасность страницы:
   - слушает только 127.0.0.1, порт случайный;
   - каждый запрос к API требует одноразовый токен из адреса (чужие сайты и процессы без него
     ничего не получат); вкладка хранит токен в sessionStorage, перезагрузка его не теряет;
   - проверяется заголовок Host (защита от DNS rebinding);
-  - пока страница открыта, сессия Telegram заблокирована для MCP-сервера; закрывается кнопкой
-    «Готово» или после 30 минут бездействия.
+  - пока окно открыто, сессия Telegram заблокирована для MCP-сервера; программа закрывается
+    кнопкой «Готово» или сама через пару минут после закрытия окна (окно пингует сервер),
+    но не во время архивации и загрузки модели.
 """
 
 import argparse
@@ -35,11 +40,13 @@ from telethon.errors import (FloodWaitError, PasswordHashInvalidError, PhoneCode
                              PhoneCodeInvalidError, PhoneNumberInvalidError, RPCError,
                              SessionPasswordNeededError)
 
-from tgchat import __version__, archive, speech
+from tgchat import __version__, archive, speech, window
 from tgchat import client as tg
 from tgchat import config
 
-IDLE_TIMEOUT_SECONDS = 30 * 60
+# Окно пингует сервер каждые 20 с; тишина дольше — окно закрыто. С запасом на то, что браузер
+# замедляет таймеры фоновых вкладок до раза в минуту.
+IDLE_TIMEOUT_SECONDS = 3 * 60
 DIALOG_LIMIT = 300
 
 
@@ -61,6 +68,7 @@ class SetupState:
         self.archive_task: Optional[asyncio.Task] = None
         self.archive_progress: dict[str, Any] = {}
         self.voice_download = speech.ModelDownload()
+        self.uninstalled = False  # после удаления — завершиться, как только окно получит ответ
 
     def run(self, coro: Any, timeout: float = 90) -> Any:
         """Выполнить корутину в потоке Telethon и дождаться результата."""
@@ -208,6 +216,28 @@ class SetupState:
         if await client.is_user_authorized():
             await client.log_out()
         await self.drop_client()
+
+    def uninstall(self, delete_archive: bool, delete_models: bool) -> dict[str, Any]:
+        """Удаление из окна: то же, что tgchat-uninstall, но выход из Telegram — нашим клиентом
+        (сессия уже заблокирована этим процессом). После ответа окно и программа закрываются."""
+        from tgchat import uninstall
+        if self.archive_task is not None and not self.archive_task.done():
+            raise SetupError("Идёт архивация — дождитесь окончания, потом удаляйте.")
+
+        def log_out_step() -> str:
+            if not config.has_credentials():
+                return "входа в Telegram не было"
+            try:
+                self.run(self.logout(), timeout=60)
+                return "выход из Telegram выполнен — устройство удалено из списка"
+            except Exception as exc:  # noqa: BLE001 — нет сети: сессию всё равно удалим
+                return (f"выйти из Telegram не удалось ({_friendly(exc)}) — устройство «telegram-chat-mcp» "
+                        "уберите вручную: Telegram → Настройки → Устройства")
+
+        lines, failed = uninstall.run(uninstall.plan(), delete_archive, delete_models, log_out_step)
+        lines.append("✓ Программа: " + uninstall.schedule_program_removal())
+        self.uninstalled = True
+        return {"lines": lines, "failed": failed}
 
 
 def _mcp_command() -> str:
@@ -430,6 +460,8 @@ def make_handler(state: SetupState, token: str, port_ref: list[int]) -> type:
                 self._json(HTTPStatus.BAD_REQUEST, {"error": _friendly(exc)})
 
         def _dispatch(self, path: str, body: dict[str, Any]) -> Any:
+            if path == "/api/ping":  # окно живо (см. IDLE_TIMEOUT_SECONDS)
+                return {"ok": True}
             if path == "/api/status":
                 return state.run(state.status())
             if path == "/api/credentials":
@@ -470,6 +502,15 @@ def make_handler(state: SetupState, token: str, port_ref: list[int]) -> type:
                 return speech.info(state.voice_download)
             if path == "/api/voice/status":
                 return speech.info(state.voice_download)
+            if path == "/api/uninstall/plan":
+                from tgchat import uninstall  # здесь, а не наверху: uninstall сам импортирует setup_ui
+                info = uninstall.plan()
+                return {"summary": uninstall.SUMMARY, "hasArchive": info["hasArchive"],
+                        "archivePath": str(info["archivePath"] or ""), "archiveSize": info["archiveSize"],
+                        "hasModels": bool(info["models"]), "modelsSize": info["modelsSize"],
+                        "devInstall": not uninstall.installed_as_tool()}
+            if path == "/api/uninstall/run":
+                return state.uninstall(bool(body.get("archive")), bool(body.get("models")))
             if path == "/api/logout":
                 state.run(state.logout())
                 return {"ok": True}
@@ -489,13 +530,42 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="tgchat-setup", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    parser.add_argument("--no-open", action="store_true", help="не открывать браузер")
+    parser.add_argument("--no-open", action="store_true", help="не открывать окно, только адрес")
+    parser.add_argument("--browser", action="store_true", help="вкладкой обычного браузера")
+    parser.add_argument("--install-shortcut", action="store_true", help="ярлык в меню приложений")
+    parser.add_argument("--remove-shortcut", action="store_true", help="убрать ярлык из меню")
+    parser.add_argument("--uninstall", action="store_true", help="открыть экран удаления программы")
     args = parser.parse_args()
+    config.ensure_private_dir()
+    if args.install_shortcut:
+        print(window.install_shortcut())
+        return
+    if args.remove_shortcut:
+        print(window.remove_shortcut())
+        return
+
+    def show(url: str) -> None:
+        if args.uninstall:
+            url += "&view=uninstall"
+        if args.no_open:
+            return
+        if args.browser:
+            webbrowser.open(url)
+        else:
+            print(f"Открываю {window.open_window(url)}.", flush=True)
+
+    # Уже открыто (например, окно закрыли во время архивации) — показать ту же копию.
+    existing = window.running_instance()
+    if existing:
+        print(f"Окно настройки уже запущено: {existing}", flush=True)
+        show(existing)
+        return
+    window.ensure_shortcut()
     try:
         tg.acquire_session_lock()
     except config.ConfigError as exc:
-        sys.exit(str(exc))
-    config.ensure_private_dir()
+        window.notify(str(exc))
+        sys.exit(1)
 
     state = SetupState()
     token = secrets.token_urlsafe(24)
@@ -505,20 +575,24 @@ def main() -> None:
     url = f"http://127.0.0.1:{port_ref[0]}/?t={token}"
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
+    window.register_instance(url)
     print(f"Окно настройки: {url}", flush=True)
-    print("Закрыть: кнопка «Готово» на странице или Ctrl+C.", flush=True)
-    if not args.no_open:
-        webbrowser.open(url)
+    print("Закрыть: кнопка «Готово» в окне или Ctrl+C.", flush=True)
+    show(url)
     try:
         while not state.stop.wait(1):
+            if state.uninstalled:
+                time.sleep(1)  # дать окну дочитать ответ
+                break
             busy_archive = (state.archive_task is not None and not state.archive_task.done()) \
                 or state.voice_download.running()
             if not busy_archive and time.monotonic() - state.last_activity > IDLE_TIMEOUT_SECONDS:
-                print("30 минут без действий — закрываю.")
+                print("Окно закрыто — завершаю.")
                 break
     except KeyboardInterrupt:
         pass
     finally:
+        window.unregister_instance()
         server.shutdown()
         try:
             state.run(state.drop_client(), timeout=10)
